@@ -86,7 +86,7 @@ h3 { font-size: 1.15rem; color: var(--text); }
 
 main { padding: 1.5rem; max-width: 1500px; margin: 0 auto; }
 
-.view { display: grid; gap: 1.25rem; }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .view[hidden] { display: none; }
 
 .card {
@@ -143,6 +143,52 @@ input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); out
 .session-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .session-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--bg); flex-wrap: wrap; }
 .session-list a { color: var(--teal); font-weight: 700; }
+
+/* Pacientes */
+.start-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); gap: 1.25rem; align-items: start; }
+.patient-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.6rem; }
+.patient-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 0.9rem; border-radius: 12px; background: var(--bg); flex-wrap: wrap; }
+.patient-info { display: grid; gap: 0.15rem; min-width: 0; }
+.patient-info strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+.patient-info .muted { font-size: 0.92rem; }
+.patient-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.patient-actions .btn { min-height: 46px; }
+.kicker { margin: 0.4rem 0 0; color: var(--teal); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; }
+.optional { font-weight: 400; color: var(--text-2); }
+.form-error { color: var(--red); font-weight: 700; margin: 0.5rem 0 0; }
+
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  width: 100%;
+  resize: vertical;
+}
+textarea:focus-visible, input[type="search"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.patient-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.patient-header h2 { margin: 0.1rem 0 0.2rem; overflow-wrap: anywhere; }
+.patient-header p { margin: 0; }
+.btn.link { min-height: 44px; padding: 0.3rem 0.6rem; background: transparent; border-color: transparent; color: var(--teal); }
+.btn.link:hover { border-color: var(--border); }
+.btn.xl-teal { background: var(--teal); border-color: var(--teal); color: var(--teal-ink); min-height: 64px; padding: 0.8rem 2rem; font-size: 1.2rem; }
+.patient-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 1.25rem; align-items: start; }
+.patient-layout .inline { align-items: center; margin-top: 0.5rem; }
+.chart-box.small { height: 280px; }
+.table-scroll { overflow-x: auto; position: relative; }
+#history-table td, #history-table th { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#history-table a { color: var(--teal); font-weight: 700; }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
 
 .session-header {
   display: flex;
@@ -202,7 +248,7 @@ th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(
 th { color: var(--text-2); font-weight: 700; }
 
 @media (max-width: 980px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout, .start-layout, .patient-layout { grid-template-columns: 1fr; }
   .session-header { position: static; }
 }
 

@@ -24,22 +24,84 @@
   </header>
 
   <main>
-    <!-- Pantalla de inicio -->
+    <!-- Pantalla de inicio: pacientes registrados -->
     <section id="start-view" class="view" aria-labelledby="start-title">
-      <div class="card narrow">
-        <h2 id="start-title">Nueva sesión</h2>
-        <form id="start-form">
-          <label for="alias">Alias del paciente</label>
-          <input id="alias" name="alias" maxlength="40" autocomplete="off" required placeholder="Ej.: Paciente A">
-          <p class="hint">Usa solo un alias. Nunca escribas el nombre real del paciente.</p>
-          <button type="submit" class="btn primary large">Iniciar sesión</button>
-        </form>
-      </div>
-      <div class="card narrow">
-        <h2>Sesiones anteriores</h2>
-        <ul id="session-list" class="session-list"><li class="muted">Cargando…</li></ul>
+      <div class="start-layout">
+        <section class="card" aria-labelledby="start-title">
+          <div class="card-title-row">
+            <h2 id="start-title">Pacientes</h2>
+            <span class="muted" id="patient-count"></span>
+          </div>
+          <label for="patient-search">Buscar por alias</label>
+          <input id="patient-search" type="search" autocomplete="off" placeholder="Escribe parte del alias">
+          <ul id="patient-list" class="patient-list" aria-live="polite"><li class="muted">Cargando…</li></ul>
+        </section>
+
+        <section class="card" aria-labelledby="register-title">
+          <h2 id="register-title">Registrar paciente</h2>
+          <form id="register-form" novalidate>
+            <label for="register-alias">Alias</label>
+            <input id="register-alias" name="alias" maxlength="40" autocomplete="off" required placeholder="Ej.: Paciente A" aria-describedby="register-alias-hint">
+            <p class="hint" id="register-alias-hint">Usa solo un alias. Nunca escribas el nombre real del paciente.</p>
+            <label for="register-notes">Notas del terapeuta <span class="optional">(opcional)</span></label>
+            <textarea id="register-notes" name="notes" maxlength="500" rows="4" placeholder="Ej.: evita los balcones y los puentes peatonales." aria-describedby="register-notes-hint"></textarea>
+            <p class="hint" id="register-notes-hint">No escribas datos que identifiquen al paciente (nombre, cédula, dirección o teléfono).</p>
+            <p id="register-error" class="form-error" role="alert" hidden></p>
+            <button type="submit" class="btn primary large">Registrar paciente</button>
+          </form>
+        </section>
       </div>
       <p class="disclaimer">Prototipo académico. No es una herramienta clínica validada.</p>
+    </section>
+
+    <!-- Historial de un paciente -->
+    <section id="patient-view" class="view" hidden aria-labelledby="patient-title">
+      <div class="patient-header">
+        <div>
+          <button id="back-to-patients" class="btn link" type="button">← Pacientes</button>
+          <p class="kicker">Historial del paciente</p>
+          <h2 id="patient-title"><span id="patient-alias"></span></h2>
+          <p class="muted">Registrado el <span id="patient-created"></span></p>
+        </div>
+        <button id="patient-start" class="btn primary xl-teal" type="button">Iniciar sesión</button>
+      </div>
+
+      <dl id="patient-stats" class="stats"></dl>
+
+      <div class="patient-layout">
+        <section class="card" aria-labelledby="progress-title">
+          <h3 id="progress-title">SUDS por sesión</h3>
+          <p class="hint">Promedio y pico de ansiedad en cada sesión. Si el tratamiento funciona, las dos líneas tienden a bajar.</p>
+          <div class="chart-box small" id="progress-box">
+            <canvas id="progress-chart" role="img" aria-label="Gráfica del promedio y el pico de SUDS en cada sesión del paciente"></canvas>
+          </div>
+          <p id="progress-empty" class="muted" hidden>Todavía no hay respuestas SUDS guardadas para este paciente.</p>
+        </section>
+
+        <section class="card" aria-labelledby="notes-title">
+          <h3 id="notes-title">Notas del terapeuta</h3>
+          <label for="patient-notes" class="visually-hidden">Notas del terapeuta</label>
+          <textarea id="patient-notes" maxlength="500" rows="6" aria-describedby="patient-notes-hint"></textarea>
+          <p class="hint" id="patient-notes-hint">No escribas datos que identifiquen al paciente.</p>
+          <div class="inline">
+            <button id="patient-notes-save" class="btn" type="button">Guardar notas</button>
+            <span id="patient-notes-status" class="muted" role="status"></span>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="history-title">
+        <h3 id="history-title">Sesiones</h3>
+        <div class="table-scroll">
+          <table id="history-table">
+            <thead>
+              <tr><th scope="col">N.º</th><th scope="col">Fecha</th><th scope="col">Duración</th><th scope="col">Nivel máximo</th><th scope="col">Respuestas SUDS</th><th scope="col">Promedio</th><th scope="col">Pico</th><th scope="col">Primera → última</th><th scope="col"><span class="visually-hidden">Exportar</span></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="history-empty" class="muted" hidden>Este paciente todavía no tiene sesiones.</p>
+      </section>
     </section>
 
     <!-- Sesión en curso -->
@@ -117,7 +179,8 @@
         <div id="summary-levels"></div>
         <div class="actions">
           <a id="export-link" class="btn primary large" href="#" download>Exportar CSV</a>
-          <button id="new-session" class="btn" type="button">Nueva sesión</button>
+          <button id="summary-history" class="btn" type="button">Ver historial del paciente</button>
+          <button id="new-session" class="btn" type="button">Volver a pacientes</button>
         </div>
       </div>
     </section>

@@ -6,17 +6,21 @@ import { WebSocketServer } from 'ws';
 import { config, serverRoot } from './config.js';
 import { openDatabase } from './db/database.js';
 import { SessionRepository } from './db/sessionRepository.js';
+import { PatientRepository } from './db/patientRepository.js';
 import { SessionService } from './sessionService.js';
+import { PatientService } from './patientService.js';
 import { Hub } from './hub.js';
 import { createApiRouter } from './api.js';
 
 const db = openDatabase(config.databaseFile);
 const repository = new SessionRepository(db);
-const sessions = new SessionService(repository);
+const patientRepository = new PatientRepository(db);
+const sessions = new SessionService(repository, patientRepository);
+const patients = new PatientService({ patients: patientRepository, sessions: repository });
 
 const app = express();
 app.disable('x-powered-by');
-app.use('/api', createApiRouter({ repository, sessions }));
+app.use('/api', createApiRouter({ repository, sessions, patients }));
 // Chart.js is served from node_modules so the console works offline during the demo.
 app.use('/vendor/chart.js', express.static(path.join(serverRoot, 'node_modules/chart.js/dist')));
 app.use(express.static(path.join(serverRoot, 'public')));

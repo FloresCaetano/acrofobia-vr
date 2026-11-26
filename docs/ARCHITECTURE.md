@@ -15,7 +15,7 @@ flowchart LR
     subgraph Servidor["Servidor Node.js :8080"]
         Hub["Hub WebSocket<br/>(roles vr / console)"]
         Service["SessionService"]
-        DB[("SQLite<br/>sessions · events<br/>suds_responses")]
+        DB[("SQLite<br/>patients · sessions<br/>events · suds_responses")]
         API["API REST + CSV"]
         Static["Consola estática<br/>(HTML/CSS/JS + Chart.js)"]
         Hub --> Service --> DB

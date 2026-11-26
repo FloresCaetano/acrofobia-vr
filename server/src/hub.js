@@ -120,7 +120,7 @@ export class Hub {
     const { type } = message;
 
     if (type === MessageTypes.SESSION_START) {
-      const session = this.sessions.start(message.payload.patientAlias);
+      const session = this.sessions.start(message.payload);
       this.broadcastToConsoles(MessageTypes.SESSION_START, session);
       this.sendToVr(MessageTypes.SESSION_START, session);
       this.log.info(`[hub] sesión iniciada para "${session.patientAlias}" (${session.id}).`);

@@ -4,10 +4,11 @@ import { randomUUID } from 'node:crypto';
 export class SessionRepository {
   constructor(db) {
     this.statements = {
-      insertSession: db.prepare('INSERT INTO sessions (id, patient_alias, started_at) VALUES (?, ?, ?)'),
+      insertSession: db.prepare('INSERT INTO sessions (id, patient_id, patient_alias, started_at) VALUES (?, ?, ?, ?)'),
       endSession: db.prepare('UPDATE sessions SET ended_at = ? WHERE id = ? AND ended_at IS NULL'),
       findOpen: db.prepare('SELECT * FROM sessions WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1'),
       findById: db.prepare('SELECT * FROM sessions WHERE id = ?'),
+      byPatient: db.prepare('SELECT * FROM sessions WHERE patient_id = ? ORDER BY started_at'),
       list: db.prepare(`
         SELECT s.*,
                (SELECT COUNT(*) FROM suds_responses r WHERE r.session_id = s.id) AS suds_count,
@@ -25,9 +26,9 @@ export class SessionRepository {
     };
   }
 
-  createSession(patientAlias, startedAt = Date.now()) {
+  createSession(patient, startedAt = Date.now()) {
     const id = randomUUID();
-    this.statements.insertSession.run(id, patientAlias, startedAt);
+    this.statements.insertSession.run(id, patient.id, patient.alias, startedAt);
     return this.findSession(id);
   }
 
@@ -42,6 +43,11 @@ export class SessionRepository {
 
   findSession(id) {
     return mapSession(this.statements.findById.get(id));
+  }
+
+  /** Sessions of one patient, oldest first. */
+  listPatientSessions(patientId) {
+    return this.statements.byPatient.all(patientId).map(mapSession);
   }
 
   listSessions() {
@@ -93,6 +99,7 @@ function mapSession(row) {
   if (!row) return null;
   return {
     id: row.id,
+    patientId: row.patient_id ?? null,
     patientAlias: row.patient_alias,
     startedAt: row.started_at,
     endedAt: row.ended_at ?? null,

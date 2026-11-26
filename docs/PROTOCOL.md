@@ -22,8 +22,8 @@ sequenceDiagram
     V->>S: hello {role: "vr", levels}
     S->>V: hello {session}
     S-->>C: vr.status {connected: true, levels}
-    C->>S: session.start {patientAlias}
-    S->>C: session.start {id, patientAlias, startedAt}
+    C->>S: session.start {patientId}
+    S->>C: session.start {id, patientId, patientAlias, startedAt}
     S->>V: session.start
     C->>S: level.set {level: 3}
     S->>V: level.set {level: 3}
@@ -56,8 +56,8 @@ sequenceDiagram
 
 | Tipo | Dirección | Payload |
 |---|---|---|
-| `session.start` | consola → servidor | `{ patientAlias }`: solo un alias, de 40 caracteres como máximo |
-| `session.start` | servidor → todos | `{ id, patientAlias, startedAt, endedAt: null }` |
+| `session.start` | consola → servidor | `{ patientId }` de un paciente registrado. Si no existe, responde `error` con el código `unknown_patient`. También acepta `{ patientAlias }`: usa el paciente con ese alias o lo registra en el momento. |
+| `session.start` | servidor → todos | `{ id, patientId, patientAlias, startedAt, endedAt: null }` |
 | `session.end` | consola → servidor | `{}` |
 | `session.end` | servidor → consola | `{ session, summary }`, con `summary`: duración, cantidad, promedio, pico, primera y última respuesta, y datos `byLevel` |
 | `session.end` | servidor → VR | `{ id }` |
@@ -95,6 +95,10 @@ La consola limita el envío de los deslizadores a uno cada 120 ms por estímulo.
 
 | Ruta | Respuesta |
 |---|---|
-| `GET /api/sessions` | Lista de sesiones con `sudsCount`, `sudsAverage` y `maxLevel`. |
+| `GET /api/patients` | Pacientes registrados con `sessionCount`, `lastSessionAt` y `maxLevel`, del más reciente al más antiguo. |
+| `POST /api/patients` | Registra un paciente. Cuerpo: `{ alias, notes }`. El alias es obligatorio (40 caracteres como máximo) y único sin distinguir mayúsculas; las notas son opcionales (500 caracteres). Responde `201` con el paciente, `400` si el alias está vacío o `409` si ya existe. |
+| `GET /api/patients/:id` | `{ patient, sessions }`: todas las sesiones del paciente, de la más antigua a la más reciente, cada una con su `summary`. |
+| `PATCH /api/patients/:id` | Actualiza las notas. Cuerpo: `{ notes }`. |
+| `GET /api/sessions` | Lista de sesiones con `patientId`, `sudsCount`, `sudsAverage` y `maxLevel`. |
 | `GET /api/sessions/:id` | `{ session, summary, suds, events }` |
 | `GET /api/sessions/:id/export.csv` | CSV (separador `;`, UTF-8 con BOM, para Excel en español) con SUDS y eventos en una sola línea de tiempo. |

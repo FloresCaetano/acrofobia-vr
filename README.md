@@ -82,8 +82,9 @@ El resultado queda en `builds/Windows/AcrofobiaVR.exe`. Desde el editor, es el m
 ### Paso 4. Comprobar que todo está conectado
 
 1. En la consola, la insignia de arriba a la derecha debe decir **"VR conectada"**. En la app, la esquina superior derecha dice **"Conectado"**.
-2. Escribe un alias para el paciente (nunca el nombre real) y pulsa **Iniciar sesión**.
-3. Pulsa **Nivel 1**: la app pasa del prado al cañón con un fundido.
+2. En **Registrar paciente**, escribe un alias (nunca el nombre real) y, si quieres, unas notas. Pulsa **Registrar paciente**.
+3. En el historial del paciente, pulsa **Iniciar sesión**. La próxima vez, búscalo en la lista de **Pacientes**.
+4. Pulsa **Nivel 1**: la app pasa del prado al cañón con un fundido.
 
 ### Si el servidor está en otra computadora
 
@@ -144,18 +145,18 @@ Todas las escenas, materiales y configuraciones se generan por código. Usa el m
 |---|---|---|
 | 0:00 | `npm start`, abrir la consola y luego la app. | Insignia **"VR conectada"**. En la app, el aviso académico en el prado. |
 | 0:20 | En la app, pulsar Enter para recorrer el tutorial y practicar la escala SUDS. | Panel SUDS con número, palabra, color y carita. |
-| 0:45 | En la consola, escribir el alias "Demo" y pulsar **Iniciar sesión**. Luego, **Nivel 1**. | Fundido al cañón: el paciente está en tierra firme, mirando el puente. |
+| 0:45 | En la consola, registrar al paciente "Demo" y pulsar **Iniciar sesión**. Luego, **Nivel 1**. | Fundido al cañón: el paciente está en tierra firme, mirando el puente. |
 | 1:00 | **Nivel 2** y luego **Nivel 3**. Subir **Viento** y **Balanceo**. | El puente se mece y el viento sopla; el cambio es suave y tarda menos de 1 s en empezar. |
 | 1:30 | Esperar la pregunta automática (30 s) o pulsar **Pedir SUDS ahora**. Responder en la app. | El punto aparece en la gráfica, con el nivel de fondo. |
 | 2:00 | **Nivel 4** y mirar hacia abajo. | Viento y balanceo fuertes, y la **tabla faltante** bajo los pies. Si el SUDS es ≥ 70, la consola sugiere bajar la intensidad. |
 | 2:20 | Pulsar **C** en la app (o **Botón de calma** en la consola). | Fundido al prado, mensaje "Estás a salvo" y guía de respiración. |
 | 2:40 | Cerrar el servidor (Ctrl+C) y mostrar que la app sigue funcionando con **F1**. Volver a ejecutar `npm start`. | La app se reconecta sola. |
-| 2:50 | **Terminar sesión** y luego **Exportar CSV**. | Resumen por nivel y archivo CSV con SUDS y eventos. |
+| 2:50 | **Terminar sesión**, **Exportar CSV** y **Ver historial del paciente**. | Resumen por nivel, archivo CSV con SUDS y eventos, y la evolución del SUDS entre sesiones. |
 
 ## Pruebas
 
 ```powershell
-cd server; npm test                                   # servidor: 4 pruebas de integración
+cd server; npm test                                   # servidor: 7 pruebas de integración
 ./tools/unity-batch.ps1 -Tests                        # Unity EditMode: 28 pruebas
 ./tools/unity-batch.ps1 -Tests -Platform PlayMode     # Unity PlayMode: 5 pruebas del flujo completo
 ```
@@ -171,7 +172,9 @@ Las capturas de `docs/screenshots` también se generan por código: `Acrofobia >
 
 ## Privacidad
 
-La consola pide solo un **alias** del paciente: nunca escribas el nombre real. Los datos quedan en `server/data/acrofobia.db`, que Git ignora.
+Cada paciente se registra solo con un **alias**: nunca escribas el nombre real. Las notas del terapeuta tampoco deben tener datos que lo identifiquen (nombre, cédula, dirección o teléfono). Los pacientes y sus sesiones quedan en `server/data/acrofobia.db`, que Git ignora.
+
+Si ya tenías sesiones de una versión anterior, al iniciar el servidor cada alias se convierte en un paciente registrado con sus sesiones.
 
 ## Referencias
 

@@ -1,5 +1,6 @@
 // Consola del terapeuta: cliente WebSocket, controles, gráfica de SUDS y sugerencias.
 import { SudsChart, LEVEL_COLORS } from './suds-chart.js';
+import { ProgressChart } from './progress-chart.js';
 
 const STIMULI = [
   { key: 'height', label: 'Altura' },
@@ -29,6 +30,10 @@ const state = {
   vrState: null,
   suds: [],
   chart: null,
+  patients: [],
+  patient: null,
+  lastPatientId: null,
+  progressChart: null,
 };
 
 // ---------- Conexión ----------
@@ -95,6 +100,8 @@ function handle({ type, payload, ts }) {
       break;
     case 'error':
       log(`Aviso: ${payload.message}`, 'error');
+      // Outside a session the event log is not visible, so the warning is shown directly.
+      if ($('#session-view').hidden) alert(payload.message);
       break;
     default:
       break;
@@ -104,10 +111,10 @@ function handle({ type, payload, ts }) {
 // ---------- Vistas ----------
 
 function showView(name) {
-  for (const view of ['start', 'session', 'summary']) {
+  for (const view of ['start', 'patient', 'session', 'summary']) {
     $(`#${view}-view`).hidden = view !== name;
   }
-  if (name === 'start') loadSessionList();
+  if (name === 'start') loadPatients();
 }
 
 function setBadge(selector, status, text) {
@@ -125,40 +132,209 @@ function setVrStatus(connected, info) {
   }
 }
 
-// ---------- Inicio ----------
+// ---------- Pacientes ----------
 
-$('#start-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const alias = $('#alias').value.trim();
-  if (!alias) return;
-  if (!send('session.start', { patientAlias: alias })) alert('No hay conexión con el servidor.');
-});
+function startSessionFor(patient) {
+  if (!send('session.start', { patientId: patient.id })) alert('No hay conexión con el servidor.');
+}
 
-async function loadSessionList() {
-  const list = $('#session-list');
+async function loadPatients() {
   try {
-    const sessions = await (await fetch('/api/sessions')).json();
-    list.replaceChildren();
-    if (!sessions.length) {
-      list.innerHTML = '<li class="muted">Todavía no hay sesiones guardadas.</li>';
-      return;
-    }
-    for (const session of sessions.slice(0, 8)) {
-      const item = document.createElement('li');
-      const when = new Date(session.startedAt).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' });
-      const info = document.createElement('span');
-      info.textContent = `${session.patientAlias} · ${when} · ${session.sudsCount} SUDS${session.endedAt ? '' : ' · en curso'}`;
-      const link = document.createElement('a');
-      link.href = `/api/sessions/${session.id}/export.csv`;
-      link.textContent = 'CSV';
-      link.setAttribute('aria-label', `Exportar CSV de la sesión de ${session.patientAlias}`);
-      item.append(info, link);
-      list.append(item);
-    }
-  } catch {
-    list.innerHTML = '<li class="muted">No se pudo cargar la lista.</li>';
+    state.patients = await requestJson('/api/patients');
+  } catch (error) {
+    state.patients = [];
+    $('#patient-list').innerHTML = `<li class="muted">${escapeHtml(error.message)}</li>`;
+    return;
+  }
+  renderPatients();
+}
+
+function renderPatients() {
+  const list = $('#patient-list');
+  const query = normalize($('#patient-search').value);
+  const patients = state.patients.filter((patient) => normalize(patient.alias).includes(query));
+  const total = state.patients.length;
+  $('#patient-count').textContent = total === 1 ? '1 registrado' : `${total} registrados`;
+
+  list.replaceChildren();
+  if (!patients.length) {
+    const empty = document.createElement('li');
+    empty.className = 'muted';
+    empty.textContent = total ? 'Ningún alias coincide con la búsqueda.' : 'Todavía no hay pacientes. Registra el primero con el formulario.';
+    list.append(empty);
+    return;
+  }
+
+  for (const patient of patients) {
+    const item = document.createElement('li');
+    const info = document.createElement('div');
+    info.className = 'patient-info';
+    const name = document.createElement('strong');
+    name.textContent = patient.alias;
+    const meta = document.createElement('span');
+    meta.className = 'muted';
+    meta.textContent = patientMeta(patient);
+    info.append(name, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'patient-actions';
+    const history = button('Historial', 'btn', () => openPatient(patient.id));
+    history.setAttribute('aria-label', `Ver el historial de ${patient.alias}`);
+    const start = button('Iniciar sesión', 'btn primary', () => startSessionFor(patient));
+    start.setAttribute('aria-label', `Iniciar una sesión con ${patient.alias}`);
+    actions.append(history, start);
+
+    item.append(info, actions);
+    list.append(item);
   }
 }
+
+function patientMeta(patient) {
+  if (!patient.sessionCount) return `Sin sesiones · registrado el ${formatDate(patient.createdAt)}`;
+  const sessions = patient.sessionCount === 1 ? '1 sesión' : `${patient.sessionCount} sesiones`;
+  const level = patient.maxLevel ? ` · nivel máximo ${patient.maxLevel}` : '';
+  return `${sessions} · última: ${formatDate(patient.lastSessionAt)}${level}`;
+}
+
+$('#patient-search').addEventListener('input', renderPatients);
+
+$('#register-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const error = $('#register-error');
+  const alias = $('#register-alias').value.trim();
+  error.hidden = true;
+  if (!alias) {
+    showFormError('Escribe un alias para el paciente.');
+    $('#register-alias').focus();
+    return;
+  }
+  try {
+    const patient = await requestJson('/api/patients', {
+      method: 'POST',
+      body: { alias, notes: $('#register-notes').value },
+    });
+    event.target.reset();
+    openPatient(patient.id);
+  } catch (failure) {
+    showFormError(failure.message);
+    $('#register-alias').focus();
+  }
+});
+
+function showFormError(message) {
+  const error = $('#register-error');
+  error.textContent = message;
+  error.hidden = false;
+}
+
+// ---------- Historial del paciente ----------
+
+async function openPatient(id) {
+  let history;
+  try {
+    history = await requestJson(`/api/patients/${encodeURIComponent(id)}`);
+  } catch (error) {
+    alert(error.message);
+    return;
+  }
+  state.patient = history.patient;
+  showView('patient');
+  window.scrollTo({ top: 0 });
+
+  const { patient, sessions } = history;
+  $('#patient-alias').textContent = patient.alias;
+  $('#patient-created').textContent = formatDate(patient.createdAt);
+  $('#patient-notes').value = patient.notes;
+  $('#patient-notes-status').textContent = '';
+  $('#patient-start').setAttribute('aria-label', `Iniciar una sesión con ${patient.alias}`);
+
+  const finished = sessions.filter((session) => session.endedAt);
+  const totalMs = finished.reduce((sum, session) => sum + session.summary.durationMs, 0);
+  const levels = sessions.map((session) => session.summary.maxLevel).filter((level) => level != null);
+  const lastWithSuds = [...sessions].reverse().find((session) => session.summary.sudsCount);
+  const stats = [
+    ['Sesiones', sessions.length],
+    ['Tiempo total', sessions.length ? formatLongDuration(totalMs) : '—'],
+    ['Nivel máximo', levels.length ? levelName(Math.max(...levels)) : '—'],
+    ['SUDS promedio (última sesión)', lastWithSuds?.summary.sudsAverage ?? '—'],
+  ];
+  $('#patient-stats').innerHTML = stats
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(String(value))}</dd></div>`)
+    .join('');
+
+  renderHistoryTable(sessions);
+  renderProgress(sessions);
+}
+
+function renderHistoryTable(sessions) {
+  const body = $('#history-table tbody');
+  body.replaceChildren();
+  $('#history-table').hidden = !sessions.length;
+  $('#history-empty').hidden = sessions.length > 0;
+
+  // Newest first in the table; the number keeps the chronological order.
+  sessions.forEach((session, index) => {
+    const { summary } = session;
+    const row = document.createElement('tr');
+    const cells = [
+      index + 1,
+      formatDate(session.startedAt, true),
+      session.endedAt ? formatDuration(summary.durationMs) : 'En curso',
+      summary.maxLevel == null ? '—' : levelName(summary.maxLevel),
+      summary.sudsCount,
+      summary.sudsAverage ?? '—',
+      summary.sudsPeak ?? '—',
+      summary.sudsCount ? `${summary.sudsFirst} → ${summary.sudsLast}` : '—',
+    ];
+    for (const value of cells) {
+      const cell = document.createElement('td');
+      cell.textContent = String(value);
+      row.append(cell);
+    }
+    const exportCell = document.createElement('td');
+    const link = document.createElement('a');
+    link.href = `/api/sessions/${session.id}/export.csv`;
+    link.textContent = 'CSV';
+    link.setAttribute('aria-label', `Exportar CSV de la sesión ${index + 1}`);
+    exportCell.append(link);
+    row.append(exportCell);
+    body.prepend(row);
+  });
+}
+
+function renderProgress(sessions) {
+  const points = sessions
+    .map((session, index) => ({
+      label: `S${index + 1}`,
+      title: `Sesión ${index + 1} · ${formatDate(session.startedAt, true)}`,
+      summary: session.summary,
+    }))
+    .filter((point) => point.summary.sudsCount > 0);
+
+  $('#progress-box').hidden = !points.length;
+  $('#progress-empty').hidden = points.length > 0;
+  if (!points.length) return;
+  state.progressChart ??= new ProgressChart($('#progress-chart'));
+  state.progressChart.update(points);
+}
+
+$('#back-to-patients').addEventListener('click', () => showView('start'));
+$('#patient-start').addEventListener('click', () => state.patient && startSessionFor(state.patient));
+
+$('#patient-notes-save').addEventListener('click', async () => {
+  const status = $('#patient-notes-status');
+  try {
+    const patient = await requestJson(`/api/patients/${encodeURIComponent(state.patient.id)}`, {
+      method: 'PATCH',
+      body: { notes: $('#patient-notes').value },
+    });
+    state.patient = patient;
+    $('#patient-notes').value = patient.notes;
+    status.textContent = 'Notas guardadas.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
 
 // ---------- Sesión ----------
 
@@ -337,9 +513,12 @@ $('#end-button').addEventListener('click', () => {
 
 $('#new-session').addEventListener('click', () => {
   state.session = null;
-  $('#alias').value = '';
   showView('start');
-  $('#alias').focus();
+  $('#patient-search').focus();
+});
+
+$('#summary-history').addEventListener('click', () => {
+  if (state.lastPatientId) openPatient(state.lastPatientId);
 });
 
 // ---------- Resumen ----------
@@ -347,6 +526,8 @@ $('#new-session').addEventListener('click', () => {
 function showSummary({ session, summary }) {
   clearInterval(clockTimer);
   state.session = null;
+  state.lastPatientId = session.patientId;
+  $('#summary-history').hidden = !session.patientId;
   showView('summary');
 
   const stats = [
@@ -411,6 +592,50 @@ function formatDuration(ms) {
   const minutes = String(Math.floor(total / 60)).padStart(2, '0');
   const seconds = String(total % 60).padStart(2, '0');
   return `${minutes}:${seconds}`;
+}
+
+/** fetch + JSON; rejects with the server's own message so it can be shown as is. */
+async function requestJson(url, { method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('No hay conexión con el servidor.');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? `Error del servidor (${response.status}).`);
+  return data;
+}
+
+function button(text, className, onClick) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = className;
+  element.textContent = text;
+  element.addEventListener('click', onClick);
+  return element;
+}
+
+/** Lowercase and without accents, so "Andrés" matches "andres". */
+function normalize(text) {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
+function formatDate(ts, withTime = false) {
+  return new Date(ts).toLocaleString('es-EC', withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+}
+
+const levelName = (level) => (level === 0 ? 'Prado' : String(level));
+
+function formatLongDuration(ms) {
+  const minutes = Math.round(ms / 60000);
+  if (ms > 0 && minutes < 1) return 'menos de 1 min';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 }
 
 function escapeHtml(text) {

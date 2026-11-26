@@ -1,12 +1,13 @@
-import { sanitizeAlias } from './protocol.js';
+import { ProtocolError, sanitizeAlias } from './protocol.js';
 
 /**
  * Owns the lifecycle of the therapy session and decides what gets persisted.
  * Only one session is active at a time; an unfinished session survives a server restart.
  */
 export class SessionService {
-  constructor(repository) {
+  constructor(repository, patients) {
     this.repository = repository;
+    this.patients = patients;
     this.active = repository.findOpenSession();
     this.vrState = null;
     this.lastPersistedStateKey = null;
@@ -16,11 +17,26 @@ export class SessionService {
     return this.active?.id ?? null;
   }
 
-  start(patientAlias) {
+  /**
+   * Starts a session for a registered patient ({ patientId }). A bare { patientAlias } is still accepted:
+   * it reuses the patient with that alias or registers it on the fly.
+   */
+  start({ patientId, patientAlias } = {}) {
+    const patient = this.resolvePatient(patientId, patientAlias);
     if (this.active) this.end('replaced');
-    this.active = this.repository.createSession(sanitizeAlias(patientAlias));
-    this.record('server', 'session.start', { patientAlias: this.active.patientAlias });
+    this.active = this.repository.createSession(patient);
+    this.record('server', 'session.start', { patientId: patient.id, patientAlias: patient.alias });
     return this.active;
+  }
+
+  resolvePatient(patientId, patientAlias) {
+    if (patientId) {
+      const patient = this.patients.findById(String(patientId));
+      if (!patient) throw new ProtocolError('unknown_patient', 'El paciente no está registrado.');
+      return patient;
+    }
+    const alias = sanitizeAlias(patientAlias);
+    return this.patients.findByAlias(alias) ?? this.patients.create({ alias });
   }
 
   end(reason = 'console') {

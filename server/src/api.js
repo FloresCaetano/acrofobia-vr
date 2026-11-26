@@ -1,8 +1,34 @@
 import express from 'express';
 import { sessionToCsv } from './csv.js';
+import { ProtocolError } from './protocol.js';
 
-export function createApiRouter({ repository, sessions }) {
+const STATUS_BY_CODE = { invalid_payload: 400, duplicate_alias: 409, unknown_patient: 404 };
+
+export function createApiRouter({ repository, sessions, patients }) {
   const router = express.Router();
+  router.use(express.json({ limit: '16kb' }));
+
+  // ---------- Pacientes ----------
+
+  router.get('/patients', (_req, res) => {
+    res.json(patients.list());
+  });
+
+  router.post('/patients', (req, res) => {
+    res.status(201).json(patients.register(req.body ?? {}));
+  });
+
+  router.get('/patients/:id', (req, res) => {
+    const history = patients.history(req.params.id);
+    if (!history) return res.status(404).json({ error: 'Paciente no encontrado.' });
+    res.json(history);
+  });
+
+  router.patch('/patients/:id', (req, res) => {
+    res.json(patients.updateNotes(req.params.id, req.body?.notes));
+  });
+
+  // ---------- Sesiones ----------
 
   router.get('/sessions', (_req, res) => {
     res.json(repository.listSessions());
@@ -23,6 +49,15 @@ export function createApiRouter({ repository, sessions }) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="sesion_${alias}_${date}.csv"`);
     res.send(sessionToCsv(details));
+  });
+
+  // Validation errors become 4xx with a message the console can show as is.
+  router.use((error, _req, res, next) => {
+    if (error instanceof ProtocolError) {
+      return res.status(STATUS_BY_CODE[error.code] ?? 400).json({ error: error.message, code: error.code });
+    }
+    if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'El cuerpo no es JSON válido.' });
+    next(error);
   });
 
   return router;

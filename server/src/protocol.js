@@ -76,6 +76,13 @@ export function sanitizeAlias(alias) {
   return clean;
 }
 
+export const NOTES_MAX_LENGTH = 500;
+
+/** Therapist notes about a patient: optional free text, trimmed and capped. */
+export function sanitizeNotes(notes) {
+  return String(notes ?? '').trim().replace(/\r\n/g, '\n').slice(0, NOTES_MAX_LENGTH);
+}
+
 /** Validates and normalizes the payload of a console command. Returns a new payload object. */
 export function normalizeCommand(type, payload) {
   switch (type) {
