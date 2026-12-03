@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
@@ -15,6 +15,8 @@ import { PatientService } from '../src/patientService.js';
 import { Hub } from '../src/hub.js';
 import { createApiRouter } from '../src/api.js';
 import { normalizeCommand, ProtocolError } from '../src/protocol.js';
+import { computeLinearRegression } from '../public/regression.js';
+import { seedDemoData } from '../../tools/simulate-therapy.js';
 
 let server;
 let baseUrl;
@@ -77,7 +79,7 @@ function client(role, extra = {}) {
 
 test('normalizeCommand recorta los valores y rechaza estímulos desconocidos', () => {
   assert.deepEqual(normalizeCommand('stimulus.set', { stimulus: 'wind', value: 140 }), { stimulus: 'wind', value: 100 });
-  assert.deepEqual(normalizeCommand('suds.config', { intervalSeconds: 2 }), { intervalSeconds: 10 });
+  assert.deepEqual(normalizeCommand('suds.config', { intervalSeconds: 2 }), { intervalSeconds: 5 });
   assert.throws(() => normalizeCommand('stimulus.set', { stimulus: 'rain', value: 1 }), ProtocolError);
   assert.throws(() => normalizeCommand('level.set', { level: 9 }), ProtocolError);
 });
@@ -210,7 +212,7 @@ test('las sesiones quedan guardadas en el historial del paciente', async () => {
 
 test('una base de datos anterior al registro convierte cada alias en un paciente', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'acrofobia-')), 'legacy.db');
-  const legacy = new Database(file);
+  const legacy = new DatabaseSync(file);
   legacy.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, patient_alias TEXT NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER)');
   const insert = legacy.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)');
   insert.run('s1', 'Ana', 1000, 2000);
@@ -231,4 +233,108 @@ test('una base de datos anterior al registro convierte cada alias en un paciente
   const again = openDatabase(file);
   assert.equal(new PatientRepository(again).list().length, 2);
   again.close();
+});
+
+test('CRUD completo de pacientes: perfil clínico, aptitud, edición de alias y eliminación', async () => {
+  const createdRes = await api('/patients', {
+    method: 'POST',
+    body: {
+      alias: 'Paciente Clínico',
+      conditions: ['motion_sickness', 'panic_history'],
+      conditionsOther: 'Usa lentes graduados',
+      eligibility: 'caution',
+      eligibilityNotes: 'Limitar balanceo al 40 %.',
+      ageRange: '26-40',
+      vrExperience: 'none',
+      baselineFear: 72,
+      notes: 'Notas iniciales.',
+    },
+  });
+  assert.equal(createdRes.status, 201);
+  const created = await createdRes.json();
+  assert.deepEqual(created.conditions, ['motion_sickness', 'panic_history']);
+  assert.equal(created.eligibility, 'caution');
+  assert.equal(created.baselineFear, 72);
+
+  // Rechaza valores inválidos de aptitud o condición desconocida.
+  assert.equal((await api('/patients', { method: 'POST', body: { alias: 'Mal', eligibility: 'invalido' } })).status, 400);
+  assert.equal((await api('/patients', { method: 'POST', body: { alias: 'Mal2', conditions: ['desconocida'] } })).status, 400);
+
+  // Edición parcial y cambio de alias.
+  const patchedRes = await api(`/patients/${created.id}`, {
+    method: 'PATCH',
+    body: {
+      alias: 'Paciente Editado',
+      eligibility: 'apt',
+      conditions: [],
+    },
+  });
+  assert.equal(patchedRes.status, 200);
+  const patched = await patchedRes.json();
+  assert.equal(patched.alias, 'Paciente Editado');
+  assert.equal(patched.eligibility, 'apt');
+  assert.deepEqual(patched.conditions, []);
+  assert.equal(patched.ageRange, '26-40');
+
+  // Rechaza alias duplicado al editar.
+  await api('/patients', { method: 'POST', body: { alias: 'Otro Paciente' } });
+  assert.equal((await api(`/patients/${created.id}`, { method: 'PATCH', body: { alias: 'otro paciente' } })).status, 409);
+
+  // No permite eliminar mientras tenga una sesión activa.
+  const console_ = client('console');
+  await console_.next('hello');
+  await console_.send('session.start', { patientId: created.id });
+  await console_.next('session.start');
+
+  const blockedDelete = await api(`/patients/${created.id}`, { method: 'DELETE' });
+  assert.equal(blockedDelete.status, 409);
+
+  await console_.send('session.end');
+  await console_.next('session.end');
+  await console_.close();
+
+  // Permite eliminar cuando la sesión ya terminó, limpiando sesiones asociadas.
+  const deletedRes = await api(`/patients/${created.id}`, { method: 'DELETE' });
+  assert.equal(deletedRes.status, 200);
+  assert.equal((await api(`/patients/${created.id}`)).status, 404);
+});
+
+test('computeLinearRegression calcula tendencia, pendiente y R² correctamente', () => {
+  assert.equal(computeLinearRegression([{ x: 0, y: 50 }]), null);
+  assert.equal(computeLinearRegression([{ x: 1, y: 20 }, { x: 1, y: 40 }]), null);
+
+  const down = computeLinearRegression([
+    { x: 0, y: 80 },
+    { x: 1, y: 60 },
+    { x: 2, y: 40 },
+    { x: 3, y: 20 },
+  ]);
+  assert.equal(down.trend, 'down');
+  assert.equal(Math.round(down.slope), -20);
+  assert.equal(Math.round(down.rSquared * 100), 100);
+
+  const flat = computeLinearRegression([
+    { x: 0, y: 50 },
+    { x: 1, y: 50 },
+    { x: 2, y: 50 },
+  ]);
+  assert.equal(flat.trend, 'flat');
+  assert.equal(flat.slope, 0);
+});
+
+test('seedDemoData genera pacientes, sesiones y pendiente negativa de habituación', () => {
+  const db = openDatabase(':memory:');
+  const summary = seedDemoData(db);
+  assert.equal(summary.length, 3);
+  const hab = summary.find((item) => item.alias === 'Demo Habituación');
+  assert.equal(hab.sessions, 6);
+  assert.equal(hab.points, 216);
+
+  const sessions = new SessionRepository(db);
+  const patientSessions = sessions.listPatientSessions(hab.id);
+  const firstSuds = sessions.listSudsResponses(patientSessions[0].id);
+  const points = firstSuds.map((item) => ({ x: (item.answeredAt - patientSessions[0].startedAt) / 60000, y: item.value }));
+  const reg = computeLinearRegression(points);
+  assert.ok(reg && reg.slope < 0, 'la primera sesión demo debe mostrar pendiente negativa');
+  db.close();
 });

@@ -2,7 +2,7 @@ import express from 'express';
 import { sessionToCsv } from './csv.js';
 import { ProtocolError } from './protocol.js';
 
-const STATUS_BY_CODE = { invalid_payload: 400, duplicate_alias: 409, unknown_patient: 404 };
+const STATUS_BY_CODE = { invalid_payload: 400, duplicate_alias: 409, active_session: 409, unknown_patient: 404 };
 
 export function createApiRouter({ repository, sessions, patients }) {
   const router = express.Router();
@@ -25,7 +25,15 @@ export function createApiRouter({ repository, sessions, patients }) {
   });
 
   router.patch('/patients/:id', (req, res) => {
-    res.json(patients.updateNotes(req.params.id, req.body?.notes));
+    const updated = patients.update(req.params.id, req.body ?? {});
+    if (sessions.active?.patientId === updated.id) {
+      sessions.active.patientAlias = updated.alias;
+    }
+    res.json(updated);
+  });
+
+  router.delete('/patients/:id', (req, res) => {
+    res.json(patients.remove(req.params.id, sessions.active));
   });
 
   // ---------- Sesiones ----------

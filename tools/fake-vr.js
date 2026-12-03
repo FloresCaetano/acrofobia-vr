@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Cliente VR falso: simula la app de Unity para probar la consola sin abrir Unity.
-// Uso: node tools/fake-vr.js [ws://localhost:8080] [--interval 20]
+// Uso: node tools/fake-vr.js [ws://localhost:8080] [--interval 5]
 // Sin dependencias: usa el WebSocket nativo de Node 22+.
 
 const args = process.argv.slice(2);
 const url = args.find((arg) => arg.startsWith('ws')) ?? process.env.SERVER_URL ?? 'ws://localhost:8080';
 const intervalArg = args.indexOf('--interval');
-let sudsIntervalSeconds = intervalArg >= 0 ? Number(args[intervalArg + 1]) : 20;
+let sudsIntervalSeconds = intervalArg >= 0 ? Number(args[intervalArg + 1]) : 5;
 
 const LEVELS = [
   { number: 1, name: 'La orilla', description: 'Tierra firme, mirando el puente.', defaults: { height: 35, wind: 15, sway: 0, fog: 25, sound: 55 } },
@@ -62,7 +62,7 @@ function simulatedSuds() {
 }
 
 function answerSuds(trigger) {
-  const delay = 1500 + Math.random() * 2000;
+  const delay = sudsIntervalSeconds <= 10 ? 500 + Math.random() * 800 : 1500 + Math.random() * 2000;
   setTimeout(() => {
     const response = {
       id: crypto.randomUUID().replaceAll('-', ''),

@@ -6,10 +6,10 @@ namespace Acrofobia.Suds
     [CreateAssetMenu(menuName = "Acrofobia/SUDS Settings", fileName = "SudsSettings")]
     public sealed class SudsSettings : ScriptableObject
     {
-        public const float MinInterval = 10f;
+        public const float MinInterval = 5f;
         public const float MaxInterval = 600f;
 
-        [Tooltip("Seconds between automatic questions during exposure. 120 in clinical use; the demo asset uses 30.")]
+        [Tooltip("Seconds between automatic questions during exposure. 120 in clinical use; the test asset uses 5.")]
         [Range(MinInterval, MaxInterval)] public float intervalSeconds = 120f;
 
         [Tooltip("Value shown the first time the panel opens.")]

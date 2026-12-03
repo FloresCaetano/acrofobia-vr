@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 757ff4f1489ecd842a34a05a79bc8270, type: 3}
   m_Name: SudsSettings
   m_EditorClassIdentifier: Acrofobia.Runtime::Acrofobia.Suds.SudsSettings
-  intervalSeconds: 30
+  intervalSeconds: 5
   initialValue: 50
   step: 5

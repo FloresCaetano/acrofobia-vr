@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-/** Data access for sessions, events and SUDS responses. All methods are synchronous (better-sqlite3). */
+/** Data access for sessions, events and SUDS responses. All methods are synchronous (node:sqlite). */
 export class SessionRepository {
   constructor(db) {
     this.statements = {
@@ -85,7 +85,11 @@ export class SessionRepository {
       scene: response.scene,
       trigger: response.trigger,
       queued: response.queued ? 1 : 0,
-      ...response.stimuli,
+      height: response.stimuli?.height ?? null,
+      wind: response.stimuli?.wind ?? null,
+      sway: response.stimuli?.sway ?? null,
+      fog: response.stimuli?.fog ?? null,
+      sound: response.stimuli?.sound ?? null,
     });
     return result.changes > 0;
   }

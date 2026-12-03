@@ -1,17 +1,20 @@
-// Evolución de un paciente entre sesiones: promedio y pico de SUDS por sesión (Chart.js).
+// Evolución de un paciente entre sesiones: promedio, pico y tendencia lineal (Chart.js).
 /* global Chart */
+import { computeLinearRegression } from './regression.js';
 
 // Pasos de teal y ámbar elegidos para la superficie oscura (validados: banda de luminosidad,
 // separación con daltonismo y contraste >= 3:1). El pico además va punteado, así no depende del color.
 const AVERAGE = '#22a196';
 const PEAK = '#c07d14';
+const REGRESSION = '#ffd47a';
 const TEXT = '#b8c4d3';
 const GRID = 'rgba(184, 196, 211, 0.12)';
 const SURFACE = '#13223a';
 
 export class ProgressChart {
-  constructor(canvas) {
+  constructor(canvas, { onRegression = null } = {}) {
     this.sessions = [];
+    this.onRegression = onRegression;
     this.chart = new Chart(canvas, {
       type: 'line',
       data: {
@@ -19,6 +22,18 @@ export class ProgressChart {
         datasets: [
           dataset('Promedio', AVERAGE, []),
           { ...dataset('Pico', PEAK, []), borderDash: [6, 4] },
+          {
+            label: 'Tendencia lineal (Promedio)',
+            data: [],
+            borderColor: REGRESSION,
+            backgroundColor: REGRESSION,
+            borderWidth: 2.5,
+            borderDash: [4, 4],
+            tension: 0,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            fill: false,
+          },
         ],
       },
       options: {
@@ -56,6 +71,11 @@ export class ProgressChart {
             padding: 10,
             callbacks: {
               title: (items) => this.sessions[items[0].dataIndex]?.title ?? '',
+              label: (context) => {
+                const value = context.parsed.y;
+                if (value == null) return '';
+                return `${context.dataset.label}: ${Number(value).toFixed(1)}`;
+              },
               afterBody: (items) => {
                 const summary = this.sessions[items[0].dataIndex]?.summary;
                 if (!summary) return '';
@@ -74,6 +94,16 @@ export class ProgressChart {
     this.chart.data.labels = sessions.map((session) => session.label);
     this.chart.data.datasets[0].data = sessions.map((session) => session.summary.sudsAverage);
     this.chart.data.datasets[1].data = sessions.map((session) => session.summary.sudsPeak);
+
+    const regPoints = sessions
+      .map((session, index) => ({ x: index, y: session.summary.sudsAverage }))
+      .filter((point) => Number.isFinite(point.y));
+    const regression = computeLinearRegression(regPoints, { slopeThreshold: 0.8 });
+    this.chart.data.datasets[2].data = regression
+      ? sessions.map((_, index) => Math.min(100, Math.max(0, regression.slope * index + regression.intercept)))
+      : [];
+    this.onRegression?.(regression, sessions);
+
     this.chart.update();
   }
 

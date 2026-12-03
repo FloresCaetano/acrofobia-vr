@@ -24,46 +24,56 @@
   </header>
 
   <main>
-    <!-- Pantalla de inicio: pacientes registrados -->
+    <!-- Pantalla de inicio: gestión de pacientes -->
     <section id="start-view" class="view" aria-labelledby="start-title">
-      <div class="start-layout">
-        <section class="card" aria-labelledby="start-title">
-          <div class="card-title-row">
-            <h2 id="start-title">Pacientes</h2>
-            <span class="muted" id="patient-count"></span>
+      <section class="card patients-shell" aria-labelledby="start-title">
+        <div class="patients-toolbar">
+          <div>
+            <div class="card-title-row">
+              <h2 id="start-title">Pacientes</h2>
+              <span class="muted" id="patient-count"></span>
+            </div>
+            <p class="hint">Registra alias anónimos, evalúa su aptitud clínica para VR e inicia sesiones de exposición.</p>
           </div>
-          <label for="patient-search">Buscar por alias</label>
-          <input id="patient-search" type="search" autocomplete="off" placeholder="Escribe parte del alias">
-          <ul id="patient-list" class="patient-list" aria-live="polite"><li class="muted">Cargando…</li></ul>
-        </section>
+          <button id="open-register-modal" class="btn primary large-auto" type="button">+ Nuevo paciente</button>
+        </div>
 
-        <section class="card" aria-labelledby="register-title">
-          <h2 id="register-title">Registrar paciente</h2>
-          <form id="register-form" novalidate>
-            <label for="register-alias">Alias</label>
-            <input id="register-alias" name="alias" maxlength="40" autocomplete="off" required placeholder="Ej.: Paciente A" aria-describedby="register-alias-hint">
-            <p class="hint" id="register-alias-hint">Usa solo un alias. Nunca escribas el nombre real del paciente.</p>
-            <label for="register-notes">Notas del terapeuta <span class="optional">(opcional)</span></label>
-            <textarea id="register-notes" name="notes" maxlength="500" rows="4" placeholder="Ej.: evita los balcones y los puentes peatonales." aria-describedby="register-notes-hint"></textarea>
-            <p class="hint" id="register-notes-hint">No escribas datos que identifiquen al paciente (nombre, cédula, dirección o teléfono).</p>
-            <p id="register-error" class="form-error" role="alert" hidden></p>
-            <button type="submit" class="btn primary large">Registrar paciente</button>
-          </form>
-        </section>
-      </div>
+        <div class="patients-controls">
+          <div class="search-wrap">
+            <label for="patient-search" class="visually-hidden">Buscar por alias, notas o condición clínica</label>
+            <input id="patient-search" type="search" autocomplete="off" placeholder="Buscar por alias, condición clínica o notas…">
+          </div>
+          <div id="eligibility-filters" class="filter-pills" role="group" aria-label="Filtrar por aptitud clínica">
+            <button type="button" class="pill-btn" data-filter="all" aria-pressed="true">Todos <span class="pill-count" data-count-for="all">0</span></button>
+            <button type="button" class="pill-btn" data-filter="apt" aria-pressed="false">✓ Aptos <span class="pill-count" data-count-for="apt">0</span></button>
+            <button type="button" class="pill-btn" data-filter="caution" aria-pressed="false">⚠ Con precaución <span class="pill-count" data-count-for="caution">0</span></button>
+            <button type="button" class="pill-btn" data-filter="not_apt" aria-pressed="false">✕ No aptos <span class="pill-count" data-count-for="not_apt">0</span></button>
+            <button type="button" class="pill-btn" data-filter="pending" aria-pressed="false">○ Sin evaluar <span class="pill-count" data-count-for="pending">0</span></button>
+          </div>
+        </div>
+
+        <ul id="patient-list" class="patient-list" aria-live="polite"><li class="muted">Cargando…</li></ul>
+      </section>
       <p class="disclaimer">Prototipo académico. No es una herramienta clínica validada.</p>
     </section>
 
-    <!-- Historial de un paciente -->
+    <!-- Ficha e historial de un paciente -->
     <section id="patient-view" class="view" hidden aria-labelledby="patient-title">
       <div class="patient-header">
         <div>
           <button id="back-to-patients" class="btn link" type="button">← Pacientes</button>
-          <p class="kicker">Historial del paciente</p>
-          <h2 id="patient-title"><span id="patient-alias"></span></h2>
-          <p class="muted">Registrado el <span id="patient-created"></span></p>
+          <p class="kicker">Ficha clínica e historial</p>
+          <div class="patient-title-row">
+            <h2 id="patient-title"><span id="patient-alias"></span></h2>
+            <span id="patient-eligibility-badge" class="eligibility-badge" data-eligibility="pending"></span>
+          </div>
+          <p class="muted" id="patient-profile-meta"></p>
         </div>
-        <button id="patient-start" class="btn primary xl-teal" type="button">Iniciar sesión</button>
+        <div class="patient-header-actions">
+          <button id="patient-edit" class="btn" type="button">Editar ficha</button>
+          <button id="patient-delete" class="btn danger" type="button">Eliminar</button>
+          <button id="patient-start" class="btn primary xl-teal" type="button">Iniciar sesión</button>
+        </div>
       </div>
 
       <dl id="patient-stats" class="stats"></dl>
@@ -71,23 +81,34 @@
       <div class="patient-layout">
         <section class="card" aria-labelledby="progress-title">
           <h3 id="progress-title">SUDS por sesión</h3>
-          <p class="hint">Promedio y pico de ansiedad en cada sesión. Si el tratamiento funciona, las dos líneas tienden a bajar.</p>
+          <p class="hint">Promedio, pico y tendencia lineal entre sesiones. Si la terapia funciona, la pendiente tiende a bajar.</p>
+          <div id="progress-regression-summary" class="regression-bar" hidden></div>
           <div class="chart-box small" id="progress-box">
-            <canvas id="progress-chart" role="img" aria-label="Gráfica del promedio y el pico de SUDS en cada sesión del paciente"></canvas>
+            <canvas id="progress-chart" role="img" aria-label="Gráfica del promedio, pico y tendencia lineal de SUDS en cada sesión del paciente"></canvas>
           </div>
           <p id="progress-empty" class="muted" hidden>Todavía no hay respuestas SUDS guardadas para este paciente.</p>
         </section>
 
-        <section class="card" aria-labelledby="notes-title">
-          <h3 id="notes-title">Notas del terapeuta</h3>
-          <label for="patient-notes" class="visually-hidden">Notas del terapeuta</label>
-          <textarea id="patient-notes" maxlength="500" rows="6" aria-describedby="patient-notes-hint"></textarea>
-          <p class="hint" id="patient-notes-hint">No escribas datos que identifiquen al paciente.</p>
-          <div class="inline">
-            <button id="patient-notes-save" class="btn" type="button">Guardar notas</button>
-            <span id="patient-notes-status" class="muted" role="status"></span>
-          </div>
-        </section>
+        <div class="column">
+          <section class="card" aria-labelledby="screening-title">
+            <div class="card-title-row">
+              <h3 id="screening-title">Evaluación de aptitud y características</h3>
+              <button id="patient-edit-screening" class="btn link" type="button">Editar evaluación</button>
+            </div>
+            <div id="patient-screening-body" class="screening-summary"></div>
+          </section>
+
+          <section class="card" aria-labelledby="notes-title">
+            <h3 id="notes-title">Notas del terapeuta</h3>
+            <label for="patient-notes" class="visually-hidden">Notas del terapeuta</label>
+            <textarea id="patient-notes" maxlength="500" rows="4" aria-describedby="patient-notes-hint"></textarea>
+            <p class="hint" id="patient-notes-hint">No escribas datos que identifiquen al paciente.</p>
+            <div class="inline">
+              <button id="patient-notes-save" class="btn" type="button">Guardar notas</button>
+              <span id="patient-notes-status" class="muted" role="status"></span>
+            </div>
+          </section>
+        </div>
       </div>
 
       <section class="card" aria-labelledby="history-title">
@@ -95,7 +116,7 @@
         <div class="table-scroll">
           <table id="history-table">
             <thead>
-              <tr><th scope="col">N.º</th><th scope="col">Fecha</th><th scope="col">Duración</th><th scope="col">Nivel máximo</th><th scope="col">Respuestas SUDS</th><th scope="col">Promedio</th><th scope="col">Pico</th><th scope="col">Primera → última</th><th scope="col"><span class="visually-hidden">Exportar</span></th></tr>
+              <tr><th scope="col">N.º</th><th scope="col">Fecha</th><th scope="col">Duración</th><th scope="col">Nivel máximo</th><th scope="col">Respuestas SUDS</th><th scope="col">Promedio</th><th scope="col">Pico</th><th scope="col">Primera → última</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr>
             </thead>
             <tbody></tbody>
           </table>
@@ -134,6 +155,8 @@
             <label for="suds-interval">Preguntar automáticamente cada</label>
             <div class="inline">
               <select id="suds-interval">
+                <option value="5" selected>5 segundos (pruebas)</option>
+                <option value="15">15 segundos</option>
                 <option value="30">30 segundos (demo)</option>
                 <option value="60">1 minuto</option>
                 <option value="120">2 minutos</option>
@@ -151,7 +174,8 @@
               <h3 id="chart-title">Ansiedad (SUDS) en el tiempo</h3>
               <span class="muted">Último: <strong id="last-suds">—</strong></span>
             </div>
-            <div class="chart-box"><canvas id="suds-chart" aria-label="Gráfica de SUDS en el tiempo, con el nivel de fondo" role="img"></canvas></div>
+            <div id="suds-regression-summary" class="regression-bar" hidden></div>
+            <div class="chart-box"><canvas id="suds-chart" aria-label="Gráfica de SUDS en el tiempo, con el nivel de fondo y regresión lineal" role="img"></canvas></div>
             <div id="level-legend" class="legend"></div>
           </section>
 
@@ -185,5 +209,143 @@
       </div>
     </section>
   </main>
+
+  <!-- Modal Crear / Editar Paciente -->
+  <dialog id="patient-modal" class="modal" aria-labelledby="patient-modal-title">
+    <form id="patient-form" class="modal-card" novalidate>
+      <div class="modal-header">
+        <div>
+          <p class="kicker" id="patient-modal-kicker">Registro clínico anónimo</p>
+          <h2 id="patient-modal-title">Nuevo paciente</h2>
+        </div>
+        <button type="button" id="patient-modal-close" class="btn icon-btn" aria-label="Cerrar ventana">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <fieldset class="form-section">
+          <legend>1. Identificación anónima y perfil</legend>
+          <div class="form-grid">
+            <div>
+              <label for="pf-alias">Alias del paciente *</label>
+              <input id="pf-alias" name="alias" maxlength="40" autocomplete="off" required placeholder="Ej.: Paciente A">
+              <p class="hint">Usa solo un alias. Nunca escribas nombres reales ni cédula.</p>
+            </div>
+            <div>
+              <label for="pf-age-range">Rango de edad <span class="optional">(opcional)</span></label>
+              <select id="pf-age-range" name="ageRange">
+                <option value="">No especificado</option>
+                <option value="18-25">18–25 años</option>
+                <option value="26-40">26–40 años</option>
+                <option value="41-60">41–60 años</option>
+                <option value="60+">Más de 60 años</option>
+              </select>
+            </div>
+            <div>
+              <label for="pf-vr-experience">Experiencia previa en VR <span class="optional">(opcional)</span></label>
+              <select id="pf-vr-experience" name="vrExperience">
+                <option value="">No especificada</option>
+                <option value="none">Ninguna</option>
+                <option value="basic">Básica / ocasional</option>
+                <option value="frequent">Frecuente</option>
+              </select>
+            </div>
+            <div>
+              <label for="pf-baseline-fear">Miedo base a las alturas (0–100) <span class="optional">(opcional)</span></label>
+              <input id="pf-baseline-fear" name="baselineFear" type="number" min="0" max="100" step="1" placeholder="Ej.: 70">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend>2. Cribado de enfermedades, características y aptitud para terapia VR</legend>
+          <p class="hint">Marca las condiciones presentes para evaluar si el paciente es apto para exposición en realidad virtual.</p>
+
+          <div class="conditions-columns">
+            <div class="condition-group">
+              <p class="group-label high">Contraindicaciones principales (riesgo alto)</p>
+              <div id="conditions-high" class="condition-checklist"></div>
+            </div>
+            <div class="condition-group">
+              <p class="group-label moderate">Condiciones a vigilar (precaución)</p>
+              <div id="conditions-moderate" class="condition-checklist"></div>
+            </div>
+          </div>
+
+          <label for="pf-conditions-other">Otras enfermedades o características relevantes <span class="optional">(opcional)</span></label>
+          <input id="pf-conditions-other" name="conditionsOther" maxlength="300" placeholder="Ej.: usa lentes graduados, hipertensión controlada, lesión de rodilla…">
+
+          <div id="eligibility-suggestion-banner" class="suggestion-banner" data-level="apt">
+            <div>
+              <strong id="eligibility-suggestion-title">Sugerencia según cribado: Apto</strong>
+              <p id="eligibility-suggestion-reason" class="hint"></p>
+            </div>
+            <button type="button" id="apply-suggested-eligibility" class="btn small">Aplicar sugerencia</button>
+          </div>
+
+          <label>Dictamen de aptitud para terapia VR</label>
+          <div id="pf-eligibility-group" class="eligibility-options" role="radiogroup" aria-label="Dictamen de aptitud">
+            <label class="eligibility-choice" data-value="apt">
+              <input type="radio" name="eligibility" value="apt">
+              <span><strong>✓ Apto</strong><small>Sin contraindicaciones detectadas</small></span>
+            </label>
+            <label class="eligibility-choice" data-value="caution">
+              <input type="radio" name="eligibility" value="caution">
+              <span><strong>⚠ Apto con precaución</strong><small>Monitorear estímulos y mareo</small></span>
+            </label>
+            <label class="eligibility-choice" data-value="not_apt">
+              <input type="radio" name="eligibility" value="not_apt">
+              <span><strong>✕ No apto</strong><small>Riesgo alto; evitar exposición VR</small></span>
+            </label>
+            <label class="eligibility-choice" data-value="pending">
+              <input type="radio" name="eligibility" value="pending" checked>
+              <span><strong>○ Sin evaluar</strong><small>Cribado pendiente</small></span>
+            </label>
+          </div>
+
+          <label for="pf-eligibility-notes">Observaciones sobre aptitud / adaptaciones <span class="optional">(opcional)</span></label>
+          <textarea id="pf-eligibility-notes" name="eligibilityNotes" maxlength="400" rows="2" placeholder="Ej.: realizar sesión sentado, limitar balanceo máximo al 40 %."></textarea>
+        </fieldset>
+
+        <fieldset class="form-section">
+          <legend>3. Notas del terapeuta</legend>
+          <label for="pf-notes" class="visually-hidden">Notas clínicas</label>
+          <textarea id="pf-notes" name="notes" maxlength="500" rows="3" placeholder="Ej.: evita los balcones y puentes peatonales."></textarea>
+          <p class="hint">No escribas datos que identifiquen al paciente (nombre real, teléfono, dirección o documento).</p>
+        </fieldset>
+
+        <p id="pf-error" class="form-error" role="alert" hidden></p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="patient-modal-cancel" class="btn">Cancelar</button>
+        <button type="submit" id="patient-modal-submit" class="btn primary">Guardar paciente</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal Gráfica de Sesión Histórica -->
+  <dialog id="session-chart-modal" class="modal wide" aria-labelledby="session-chart-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="kicker">Detalle de sesión</p>
+          <h2 id="session-chart-modal-title">Gráfica SUDS</h2>
+          <p class="muted" id="session-chart-modal-meta"></p>
+        </div>
+        <button type="button" id="session-chart-close" class="btn icon-btn" aria-label="Cerrar gráfica">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-regression-summary" class="regression-bar" hidden></div>
+        <div class="chart-box"><canvas id="modal-suds-chart" aria-label="Gráfica histórica de SUDS y regresión lineal" role="img"></canvas></div>
+        <div id="modal-level-legend" class="legend"></div>
+      </div>
+      <div class="modal-footer">
+        <a id="modal-session-csv" class="btn" href="#" download>Exportar CSV</a>
+        <button type="button" id="session-chart-done" class="btn primary">Cerrar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

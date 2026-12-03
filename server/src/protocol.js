@@ -20,7 +20,25 @@ export const MessageTypes = Object.freeze({
 
 export const STIMULI = Object.freeze(['height', 'wind', 'sway', 'fog', 'sound']);
 export const LEVEL_COUNT = 4;
-export const SUDS_INTERVAL_RANGE = Object.freeze({ min: 10, max: 600 });
+export const SUDS_INTERVAL_RANGE = Object.freeze({ min: 5, max: 600 });
+
+export const ELIGIBILITY_VALUES = Object.freeze(['apt', 'caution', 'not_apt', 'pending']);
+export const AGE_RANGES = Object.freeze(['', '18-25', '26-40', '41-60', '60+']);
+export const VR_EXPERIENCES = Object.freeze(['', 'none', 'basic', 'frequent']);
+
+export const CLINICAL_CONDITIONS = Object.freeze([
+  { key: 'photosensitive_epilepsy', label: 'Epilepsia fotosensible o convulsiones', risk: 'high' },
+  { key: 'severe_cardiovascular', label: 'Afección cardiovascular grave o arritmia no controlada', risk: 'high' },
+  { key: 'severe_vestibular', label: 'Trastorno vestibular grave o vértigo incapacitante', risk: 'high' },
+  { key: 'acute_psychiatric', label: 'Episodio psicótico agudo o disociación severa', risk: 'high' },
+  { key: 'motion_sickness', label: 'Mareo por movimiento / cinetosis frecuente', risk: 'moderate' },
+  { key: 'migraine_visual', label: 'Migraña frecuente o sensibilidad visual intensa', risk: 'moderate' },
+  { key: 'pregnancy', label: 'Embarazo', risk: 'moderate' },
+  { key: 'panic_history', label: 'Antecedentes de crisis de pánico severas', risk: 'moderate' },
+  { key: 'respiratory_asthma', label: 'Asma o hiperventilación ante estrés agudo', risk: 'moderate' },
+]);
+
+export const CLINICAL_CONDITION_KEYS = new Set(CLINICAL_CONDITIONS.map((item) => item.key));
 
 /** Commands a console may send; the server forwards them to the VR client. */
 export const CONSOLE_COMMANDS = new Set([
@@ -77,10 +95,74 @@ export function sanitizeAlias(alias) {
 }
 
 export const NOTES_MAX_LENGTH = 500;
+export const CONDITIONS_OTHER_MAX_LENGTH = 300;
+export const ELIGIBILITY_NOTES_MAX_LENGTH = 400;
 
 /** Therapist notes about a patient: optional free text, trimmed and capped. */
 export function sanitizeNotes(notes) {
   return String(notes ?? '').trim().replace(/\r\n/g, '\n').slice(0, NOTES_MAX_LENGTH);
+}
+
+/** Selected clinical condition keys for VR therapy screening. */
+export function sanitizeConditions(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value)) {
+    throw new ProtocolError('invalid_payload', '"conditions" debe ser una lista de claves válidas.');
+  }
+  const unique = [];
+  const seen = new Set();
+  for (const item of value) {
+    const key = String(item ?? '').trim();
+    if (!CLINICAL_CONDITION_KEYS.has(key)) {
+      throw new ProtocolError('invalid_payload', `Condición clínica desconocida: "${key}".`);
+    }
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(key);
+    }
+  }
+  return unique;
+}
+
+export function sanitizeConditionsOther(value) {
+  return String(value ?? '').trim().replace(/\r\n/g, '\n').slice(0, CONDITIONS_OTHER_MAX_LENGTH);
+}
+
+export function sanitizeEligibility(value) {
+  const clean = value == null || value === '' ? 'pending' : String(value).trim();
+  if (!ELIGIBILITY_VALUES.includes(clean)) {
+    throw new ProtocolError('invalid_payload', `"eligibility" debe ser uno de: ${ELIGIBILITY_VALUES.join(', ')}.`);
+  }
+  return clean;
+}
+
+export function sanitizeEligibilityNotes(value) {
+  return String(value ?? '').trim().replace(/\r\n/g, '\n').slice(0, ELIGIBILITY_NOTES_MAX_LENGTH);
+}
+
+export function sanitizeAgeRange(value) {
+  const clean = value == null ? '' : String(value).trim();
+  if (!AGE_RANGES.includes(clean)) {
+    throw new ProtocolError('invalid_payload', `"ageRange" debe ser uno de: ${AGE_RANGES.filter(Boolean).join(', ')}.`);
+  }
+  return clean;
+}
+
+export function sanitizeVrExperience(value) {
+  const clean = value == null ? '' : String(value).trim();
+  if (!VR_EXPERIENCES.includes(clean)) {
+    throw new ProtocolError('invalid_payload', `"vrExperience" debe ser uno de: ${VR_EXPERIENCES.filter(Boolean).join(', ')}.`);
+  }
+  return clean;
+}
+
+export function sanitizeBaselineFear(value) {
+  if (value == null || value === '') return null;
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    throw new ProtocolError('invalid_payload', '"baselineFear" debe ser un número entre 0 y 100.');
+  }
+  return clamp(Math.round(num), 0, 100);
 }
 
 /** Validates and normalizes the payload of a console command. Returns a new payload object. */

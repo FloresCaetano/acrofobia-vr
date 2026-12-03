@@ -1,14 +1,45 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+
+export class SqliteDatabase extends DatabaseSync {
+  pragma(statement) {
+    this.exec(`PRAGMA ${statement}`);
+  }
+
+  transaction(fn) {
+    return (...args) => {
+      this.exec('BEGIN');
+      try {
+        const result = fn(...args);
+        this.exec('COMMIT');
+        return result;
+      } catch (error) {
+        try {
+          this.exec('ROLLBACK');
+        } catch {
+          // Ignore rollback failure if the transaction is already closed.
+        }
+        throw error;
+      }
+    };
+  }
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS patients (
-  id         TEXT PRIMARY KEY,
-  alias      TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  notes      TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL
+  id                TEXT PRIMARY KEY,
+  alias             TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  notes             TEXT NOT NULL DEFAULT '',
+  conditions        TEXT NOT NULL DEFAULT '[]',
+  conditions_other  TEXT NOT NULL DEFAULT '',
+  eligibility       TEXT NOT NULL DEFAULT 'pending',
+  eligibility_notes TEXT NOT NULL DEFAULT '',
+  age_range         TEXT NOT NULL DEFAULT '',
+  vr_experience     TEXT NOT NULL DEFAULT '',
+  baseline_fear     INTEGER,
+  created_at        INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -50,12 +81,33 @@ CREATE INDEX IF NOT EXISTS idx_suds_session ON suds_responses(session_id, answer
 
 export function openDatabase(filePath) {
   if (filePath !== ':memory:') fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const db = new Database(filePath);
+  const db = new SqliteDatabase(filePath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  migratePatientColumns(db);
   linkSessionsToPatients(db);
   return db;
+}
+
+const PATIENT_COLUMN_MIGRATIONS = [
+  ['conditions', "TEXT NOT NULL DEFAULT '[]'"],
+  ['conditions_other', "TEXT NOT NULL DEFAULT ''"],
+  ['eligibility', "TEXT NOT NULL DEFAULT 'pending'"],
+  ['eligibility_notes', "TEXT NOT NULL DEFAULT ''"],
+  ['age_range', "TEXT NOT NULL DEFAULT ''"],
+  ['vr_experience', "TEXT NOT NULL DEFAULT ''"],
+  ['baseline_fear', 'INTEGER'],
+];
+
+/** Adds clinical screening columns to databases created before patient screening existed. Idempotent. */
+function migratePatientColumns(db) {
+  const existing = new Set(db.prepare('PRAGMA table_info(patients)').all().map((column) => column.name));
+  for (const [name, definition] of PATIENT_COLUMN_MIGRATIONS) {
+    if (!existing.has(name)) {
+      db.exec(`ALTER TABLE patients ADD COLUMN ${name} ${definition}`);
+    }
+  }
 }
 
 /**
