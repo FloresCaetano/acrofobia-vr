@@ -11,6 +11,7 @@ namespace Acrofobia.Editor.Build
         {
             PlayerSettings.companyName = "ESPE";
             PlayerSettings.productName = "Acrofobia VR";
+            PlayerSettings.bundleVersion = "0.4.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             // The network client must keep working while the therapist focuses another window.
             PlayerSettings.runInBackground = true;

@@ -69,26 +69,20 @@ namespace Acrofobia.Tests
             while (session.IsTransitioning) yield return null;
         }
 
-        /// <summary>Temporarily draws every overlay canvas through the main camera so it lands in the render texture.</summary>
+        /// <summary>
+        /// Renders the world camera and its stack (the UI camera with the floating windows) into a texture.
+        /// The UI camera gets the same target: URP skips an overlay camera's canvases when only the base
+        /// camera renders to a texture.
+        /// </summary>
         private static IEnumerator Capture(string name)
         {
-            // WaitForEndOfFrame never fires in batch mode; a plain frame is enough because we render manually.
-            yield return null;
             var camera = Camera.main;
-            var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
+            var uiCamera = camera.transform.Find("UI Camera").GetComponent<Camera>();
             var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            foreach (var canvas in canvases)
-            {
-                if (!canvas.isRootCanvas) continue;
-                canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                canvas.worldCamera = camera;
-                canvas.planeDistance = camera.nearClipPlane + 0.05f;
-            }
-
             camera.targetTexture = target;
-            Canvas.ForceUpdateCanvases();
-            camera.Render();
-            camera.Render();
+            uiCamera.targetTexture = target;
+            // WaitForEndOfFrame never fires in batch mode; a few regular frames render into the target.
+            for (int i = 0; i < 3; i++) yield return null;
 
             var texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture.active = target;
@@ -96,10 +90,7 @@ namespace Acrofobia.Tests
             texture.Apply();
             RenderTexture.active = null;
             camera.targetTexture = null;
-            foreach (var canvas in canvases)
-            {
-                if (canvas.isRootCanvas) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            }
+            uiCamera.targetTexture = null;
 
             string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../docs/screenshots"));
             Directory.CreateDirectory(folder);

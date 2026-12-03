@@ -18,13 +18,13 @@ namespace Acrofobia.UI
 
         public bool IsOpen => focus.IsOpen(this);
 
+        protected override Vector2 Size => new(640f, 600f);
+        protected override int SortingOrder => 30;
+
         protected override void Build(RectTransform root)
         {
-            var dim = Factory.Panel("Dim", root, new Color(0f, 0f, 0f, 0.45f), rounded: false);
-            UiFactory.Stretch(dim.rectTransform);
-
             var card = Factory.Panel("Card", root, Theme.background);
-            UiFactory.Anchor(card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(640f, 600f), Vector2.zero);
+            UiFactory.Stretch(card.rectTransform);
             UiFactory.Vertical(card.gameObject, 40, 16f, TextAnchor.UpperCenter);
 
             Factory.Label(card.transform, "Pausa", Theme.titleSize, Theme.textPrimary, true, TextAlignmentOptions.Center);
@@ -57,7 +57,7 @@ namespace Acrofobia.UI
         {
             Refresh();
             SetVisible(true);
-            focus.Open(this);
+            focus.Open(this, dim: 0.45f);
         }
 
         private void Close()

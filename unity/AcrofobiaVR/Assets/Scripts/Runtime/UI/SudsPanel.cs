@@ -32,6 +32,9 @@ namespace Acrofobia.UI
         public bool IsOpen => focus.IsOpen(this);
         private int Value => Mathf.RoundToInt(slider.value);
 
+        protected override Vector2 Size => new(900f, 660f);
+        protected override int SortingOrder => 40;
+
         protected override void Awake()
         {
             input = (IPlayerInputSource)inputSource;
@@ -40,11 +43,8 @@ namespace Acrofobia.UI
 
         protected override void Build(RectTransform root)
         {
-            var dim = Factory.Panel("Dim", root, new Color(0f, 0f, 0f, 0.35f), rounded: false);
-            UiFactory.Stretch(dim.rectTransform);
-
             var card = Factory.Panel("Card", root, Theme.background);
-            UiFactory.Anchor(card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(900f, 640f), Vector2.zero);
+            UiFactory.Stretch(card.rectTransform);
             UiFactory.Vertical(card.gameObject, 44, 22f, TextAnchor.UpperCenter);
 
             Factory.Label(card.transform, "¿Qué tan ansioso te sientes ahora?", Theme.titleSize, Theme.textPrimary, true, TextAlignmentOptions.Center);
@@ -71,7 +71,7 @@ namespace Acrofobia.UI
             slider.wholeNumbers = true;
             fill = slider.fillRect.GetComponent<Image>();
 
-            Factory.Label(card.transform, "Rueda del mouse o flechas para ajustar  ·  Enter o clic para confirmar",
+            Factory.Label(card.transform, "Mueve el control, la rueda del mouse o las flechas  ·  Enter o Confirmar",
                 Theme.smallSize, Theme.textSecondary, alignment: TextAlignmentOptions.Center);
             Factory.Button(card.transform, "Confirmar", Submit, ButtonStyle.Primary, 72f);
 
@@ -97,7 +97,7 @@ namespace Acrofobia.UI
             slider.SetValueWithoutNotify(SudsScale.Clamp(initialValue));
             Refresh();
             SetVisible(true);
-            focus.Open(this);
+            focus.Open(this, dim: 0.35f);
         }
 
         /// <summary>Closes without an answer (for example, when the calm button is pressed).</summary>

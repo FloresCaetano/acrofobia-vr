@@ -80,9 +80,27 @@ flowchart TB
 
 1. Implementar `XrInputSource : IPlayerInputSource` con `DrivesHeadPose = true` (la cámara la mueve el visor, no el mouse).
 2. Reemplazar el `Camera Pivot` del rig por un XR Origin. `PlayerRig` sigue moviendo la raíz sobre el `IWalkPath` y ya no aplica el *yaw/pitch* del mouse cuando `DrivesHeadPose` es verdadero.
-3. Pasar el Canvas a *World Space* frente al usuario y el fundido a un quad pegado a la cámara (las capas de pantalla no se ven en VR).
+3. Agregar `TrackedDeviceGraphicRaycaster` (XR Interaction Toolkit) a cada ventana para que el rayo del control pueda pulsar botones y arrastrar la barra. Las ventanas ya están en *World Space* y el fundido ya es un quad pegado a la cámara.
 
 `OperatorInput` (F1 y 1–4) queda en el teclado del operador.
+
+### Ventanas flotantes
+
+Toda la interfaz son ventanas en *World Space*, porque las capas de pantalla no existen en un visor.
+
+- Cada vista (`HudView`, `IntroView`, `CalmView`, `SudsPanel`, `PauseMenu`, `OperatorPanel`) es un Canvas propio con un `FloatingWindow`. La vista declara su tamaño, su posición respecto de la mirada (`WindowPlacement`) y su orden de dibujo.
+- `FloatingWindow` mantiene la ventana a 1,25 m de los ojos, derecha y mirando al usuario. Su posición se mide desde la mirada (giro y elevación), así una ventana se abre donde el usuario está mirando, aunque mire hacia abajo desde el puente. Sigue la mirada con retraso: solo se mueve cuando el usuario mira a más de cierto ángulo (30° en las ventanas, 12° en la barra de estado). Al abrirse vuelve a colocarse delante.
+- Las ventanas interactivas tienen una barra (`WindowGrabBar`) para moverlas sobre una esfera alrededor de la cabeza. Recibe un rayo: el de la cámara por el mouse o, en el visor, el del control.
+- La cámara del mundo no ve la capa UI. Una cámara *overlay* hija de ella dibuja solo esa capa después de limpiar la profundidad, así nada del entorno tapa una ventana.
+- `CameraVeil` es un quad a 12 cm de la cámara (shader `Acrofobia/Veil`). Hay dos: el fundido, que dibuja la cámara de UI encima de todo, y el oscurecido de las ventanas modales (`ModalFocus.Open(owner, dim)`), que dibuja la cámara del mundo debajo de las ventanas.
+
+| Ventana | Posición | Se mueve |
+|---|---|---|
+| Barra de estado y aviso del nivel | 28° bajo la mirada | No |
+| Tutorial | Al frente, 6° abajo | Sí |
+| Calma | Al frente, 2° abajo | Sí |
+| Escala SUDS, pausa | Al frente, 2° abajo; oscurecen el mundo | Sí |
+| Panel del operador (F1) | 34° a la izquierda | Sí |
 
 ### Entorno procedural
 
@@ -107,6 +125,6 @@ La persistencia de `state.update` se filtra: solo se guarda cuando cambian la es
 
 | Suite | Qué cubre | Cómo ejecutarla |
 |---|---|---|
-| Unity EditMode (28) | Catenaria, mezclador de estímulos, escala SUDS, protocolo JSON, URL por línea de comandos y cola offline. | `./tools/unity-batch.ps1 -Tests` |
-| Unity PlayMode (5) | Boot → Neutral, niveles y tabla faltante, calma con el panel abierto, interpolación y respuesta SUDS. | `./tools/unity-batch.ps1 -Tests -Platform PlayMode` |
+| Unity EditMode (39) | Catenaria, mezclador de estímulos, escala SUDS, protocolo JSON, URL por línea de comandos, cola offline, geometría de las ventanas flotantes y compilación de los shaders propios. | `./tools/unity-batch.ps1 -Tests` |
+| Unity PlayMode (6) | Boot → Neutral, niveles y tabla faltante, calma con el panel abierto, interpolación, respuesta SUDS y ventanas en *World Space* frente al usuario. | `./tools/unity-batch.ps1 -Tests -Platform PlayMode` |
 | Servidor (4) | Validación, flujo completo con confirmación y deduplicación, CSV, `vr_offline` y reemplazo de VR. | `cd server && npm test` |

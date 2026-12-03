@@ -157,8 +157,8 @@ Todas las escenas, materiales y configuraciones se generan por código. Usa el m
 
 ```powershell
 cd server; npm test                                   # servidor: 8 pruebas de integración
-./tools/unity-batch.ps1 -Tests                        # Unity EditMode: 30 pruebas
-./tools/unity-batch.ps1 -Tests -Platform PlayMode     # Unity PlayMode: 5 pruebas del flujo completo
+./tools/unity-batch.ps1 -Tests                        # Unity EditMode: 39 pruebas
+./tools/unity-batch.ps1 -Tests -Platform PlayMode     # Unity PlayMode: 6 pruebas del flujo completo
 ```
 
 Las capturas de `docs/screenshots` también se generan por código: `Acrofobia > Capturas de referencia` para los entornos y la prueba explícita `UiCaptureTests` para la UI en ejecución.

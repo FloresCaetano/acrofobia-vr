@@ -5,6 +5,7 @@ using Acrofobia.Network;
 using Acrofobia.Player;
 using Acrofobia.Stimuli;
 using Acrofobia.Suds;
+using Acrofobia.UI.Spatial;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,13 +35,16 @@ namespace Acrofobia.UI
 
         public bool IsOpen => focus.IsOpen(this);
 
+        protected override Vector2 Size => new(620f, 990f);
+        protected override int SortingOrder => 20;
+
+        // To the left of the gaze, so the operator can watch the scene while adjusting it.
+        protected override WindowPlacement Placement => new(WindowLayout.Distance, -34f, 0f);
+
         protected override void Build(RectTransform root)
         {
             var panel = Factory.Panel("Operator", root, Theme.background);
-            UiFactory.Anchor(panel.rectTransform, new Vector2(0f, 0.5f), new Vector2(620f, 0f), new Vector2(32f, 0f));
-            panel.rectTransform.anchorMin = new Vector2(0f, 0.04f);
-            panel.rectTransform.anchorMax = new Vector2(0f, 0.96f);
-            panel.rectTransform.sizeDelta = new Vector2(620f, 0f);
+            UiFactory.Stretch(panel.rectTransform);
             UiFactory.Vertical(panel.gameObject, 28, 14f);
 
             Factory.Label(panel.transform, "Panel de operador", Theme.titleSize * 0.8f, Theme.textPrimary, true);

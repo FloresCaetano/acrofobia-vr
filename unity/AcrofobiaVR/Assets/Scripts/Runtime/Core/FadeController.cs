@@ -1,36 +1,21 @@
 using System.Collections;
+using Acrofobia.UI.Spatial;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Acrofobia.Core
 {
-    /// <summary>Full-screen fade to and from black. Starts opaque so the first frame never shows an empty world.</summary>
+    /// <summary>
+    /// Fade to and from black with a veil in front of the camera (a screen overlay would not show in a
+    /// headset). The veil is drawn after the windows, so it covers them too. Starts opaque so the first
+    /// frame never shows an empty world.
+    /// </summary>
     public sealed class FadeController : MonoBehaviour
     {
-        [SerializeField] private Color color = new(0.02f, 0.03f, 0.05f, 1f);
+        [SerializeField] private CameraVeil veil;
 
-        private CanvasGroup group;
+        public bool IsOpaque => veil.Alpha >= 0.999f;
 
-        public bool IsOpaque => group.alpha >= 0.999f;
-
-        private void Awake()
-        {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 1000;
-            group = gameObject.AddComponent<CanvasGroup>();
-            group.alpha = 1f;
-            group.blocksRaycasts = true;
-
-            var image = new GameObject("Black", typeof(RectTransform)).AddComponent<Image>();
-            image.transform.SetParent(transform, false);
-            image.color = color;
-            var rect = image.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
+        private void Awake() => veil.Alpha = 1f;
 
         public IEnumerator FadeOut(float seconds) => FadeTo(1f, seconds);
 
@@ -38,15 +23,13 @@ namespace Acrofobia.Core
 
         private IEnumerator FadeTo(float alpha, float seconds)
         {
-            float start = group.alpha;
-            group.blocksRaycasts = true;
-            for (float t = 0f; t < seconds && !Mathf.Approximately(group.alpha, alpha); t += Time.unscaledDeltaTime)
+            float start = veil.Alpha;
+            for (float t = 0f; t < seconds && !Mathf.Approximately(veil.Alpha, alpha); t += Time.unscaledDeltaTime)
             {
-                group.alpha = Mathf.Lerp(start, alpha, Mathf.SmoothStep(0f, 1f, t / seconds));
+                veil.Alpha = Mathf.Lerp(start, alpha, Mathf.SmoothStep(0f, 1f, t / seconds));
                 yield return null;
             }
-            group.alpha = alpha;
-            group.blocksRaycasts = alpha > 0.5f;
+            veil.Alpha = alpha;
         }
     }
 }

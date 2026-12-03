@@ -10,6 +10,7 @@ namespace Acrofobia.Tests
     {
         [TestCase("Acrofobia/Water")]
         [TestCase("Acrofobia/TerrainTriplanar")]
+        [TestCase("Acrofobia/Veil")]
         public void CustomShader_CompilesWithoutErrors(string name)
         {
             var shader = Shader.Find(name);

@@ -1,6 +1,7 @@
 using Acrofobia.Controls;
 using Acrofobia.Core;
 using Acrofobia.Data;
+using Acrofobia.UI.Spatial;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,6 +27,10 @@ namespace Acrofobia.UI
         private bool visible;
         private float time;
 
+        protected override Vector2 Size => new(980f, 640f);
+        protected override WindowPlacement Placement => WindowPlacement.Front();
+        protected override int SortingOrder => 10;
+
         protected override void Awake()
         {
             input = (IPlayerInputSource)inputSource;
@@ -39,7 +44,7 @@ namespace Acrofobia.UI
             group.alpha = 0f;
 
             var card = Factory.Panel("Card", root, Theme.background);
-            UiFactory.Anchor(card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(980f, 560f), new Vector2(0f, 40f));
+            UiFactory.Stretch(card.rectTransform);
             UiFactory.Vertical(card.gameObject, 44, 18f, TextAnchor.UpperCenter);
 
             Factory.Label(card.transform, "Estás a salvo", Theme.titleSize * 1.2f, Theme.calm, true, TextAlignmentOptions.Center);
@@ -56,7 +61,12 @@ namespace Acrofobia.UI
             breathLabel = Factory.Label(holder, "", Theme.bodySize, Theme.textOnAccent, true, TextAlignmentOptions.Center);
             UiFactory.Stretch(breathLabel.rectTransform);
 
-            Factory.Label(card.transform, "Pulsa Enter cuando te sientas mejor.", Theme.smallSize, Theme.textSecondary,
+            var row = UiFactory.Rect("Actions", card.transform);
+            UiFactory.Horizontal(row.gameObject, 0f, TextAnchor.MiddleCenter);
+            UiFactory.Size(row, preferredHeight: 68f);
+            var done = Factory.Button(row, "Ya me siento mejor", OnConfirm, ButtonStyle.Calm, 68f);
+            UiFactory.Size(done, preferredWidth: 420f, preferredHeight: 68f);
+            Factory.Label(card.transform, "o pulsa Enter cuando te sientas mejor", Theme.smallSize, Theme.textSecondary,
                 alignment: TextAlignmentOptions.Center);
         }
 
@@ -77,6 +87,7 @@ namespace Acrofobia.UI
         private void Update()
         {
             group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * 1.5f);
+            group.blocksRaycasts = group.alpha > 0.9f;
             if (!visible) return;
 
             time = (time + Time.unscaledDeltaTime) % (Inhale + Exhale);
@@ -90,6 +101,7 @@ namespace Acrofobia.UI
         private void OnNeutralEntered(NeutralReason reason)
         {
             if (reason != NeutralReason.Calm) return;
+            if (!visible) Recenter();
             visible = true;
             time = 0f;
         }

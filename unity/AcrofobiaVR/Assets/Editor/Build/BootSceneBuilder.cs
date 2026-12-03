@@ -5,6 +5,7 @@ using Acrofobia.Player;
 using Acrofobia.Stimuli;
 using Acrofobia.Suds;
 using Acrofobia.UI;
+using Acrofobia.UI.Spatial;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -14,7 +15,11 @@ using static Acrofobia.Editor.Build.SceneBuilderUtility;
 
 namespace Acrofobia.Editor.Build
 {
-    /// <summary>Assembles the persistent Boot scene: managers, player rig, camera and UI.</summary>
+    /// <summary>
+    /// Assembles the persistent Boot scene: managers, player rig, cameras and the floating windows.
+    /// The windows live in world space and are drawn by an overlay camera that only sees the UI layer,
+    /// so the canyon walls or the bridge ropes can never cut through them.
+    /// </summary>
     public static class BootSceneBuilder
     {
         public static void Build(DataAssets data, UiTheme theme)
@@ -22,13 +27,15 @@ namespace Acrofobia.Editor.Build
             var app = Create("App");
             app.AddComponent<AppRoot>();
 
-            var rig = BuildPlayer(app.transform);
+            var veilMaterial = VeilMaterial();
+            var rig = BuildPlayer(app.transform, veilMaterial, out Camera uiCamera, out CameraVeil fadeVeil, out CameraVeil dimVeil);
             var operatorInput = rig.gameObject.AddComponent<OperatorInput>();
 
             var managers = Create("Managers", app.transform);
             var stimuli = Create<StimulusController>("Stimulus Controller", managers.transform);
             AssetUtility.SetField(stimuli, "state", data.StimulusState);
             var fade = Create<FadeController>("Fade", app.transform);
+            AssetUtility.SetField(fade, "veil", fadeVeil);
 
             var session = Create<SessionManager>("Session Manager", managers.transform);
             AssetUtility.SetField(session, "playerRig", rig);
@@ -36,11 +43,14 @@ namespace Acrofobia.Editor.Build
             AssetUtility.SetField(session, "stimuli", stimuli);
             AssetUtility.SetField(session, "levels", data.Levels);
 
-            var canvas = BuildCanvas(app.transform);
-            var focus = canvas.gameObject.AddComponent<ModalFocus>();
+            var windows = Create("Windows", app.transform);
+            var focus = windows.AddComponent<ModalFocus>();
             AssetUtility.SetField(focus, "playerRig", rig);
+            AssetUtility.SetField(focus, "dimVeil", dimVeil);
 
-            var hud = View<HudView>("HUD", canvas.transform, theme);
+            T View<T>(string name) where T : UiView => Window<T>(name, windows.transform, theme, uiCamera);
+
+            var hud = View<HudView>("HUD");
             AssetUtility.SetField(hud, "session", session);
 
             var input = rig.GetComponent<KeyboardMouseInputSource>();
@@ -48,12 +58,12 @@ namespace Acrofobia.Editor.Build
             AssetUtility.SetField(calmShortcut, "session", session);
             AssetUtility.SetField(calmShortcut, "inputSource", input);
 
-            // Views are created back to front: later siblings draw on top.
-            var intro = View<IntroView>("Intro", canvas.transform, theme);
-            var calm = View<CalmView>("Calm", canvas.transform, theme);
-            var operatorPanel = View<OperatorPanel>("Operator Panel", canvas.transform, theme);
-            var pause = View<PauseMenu>("Pause Menu", canvas.transform, theme);
-            var sudsPanel = View<SudsPanel>("SUDS Panel", canvas.transform, theme);
+            // Each window sets its own sorting order, so overlapping windows draw in a fixed order.
+            var intro = View<IntroView>("Intro");
+            var calm = View<CalmView>("Calm");
+            var operatorPanel = View<OperatorPanel>("Operator Panel");
+            var pause = View<PauseMenu>("Pause Menu");
+            var sudsPanel = View<SudsPanel>("SUDS Panel");
 
             var suds = Create<SudsManager>("SUDS Manager", managers.transform);
             AssetUtility.SetField(suds, "settings", data.Suds);
@@ -103,7 +113,8 @@ namespace Acrofobia.Editor.Build
             eventSystem.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static PlayerRig BuildPlayer(Transform parent)
+        private static PlayerRig BuildPlayer(Transform parent, Material veilMaterial, out Camera uiCameraOut, out CameraVeil fadeVeil,
+            out CameraVeil dimVeil)
         {
             var player = Create("Player", parent);
             player.AddComponent<KeyboardMouseInputSource>();
@@ -118,34 +129,68 @@ namespace Acrofobia.Editor.Build
             camera.farClipPlane = 2500f;
             cameraObject.AddComponent<AudioListener>();
 
+            int uiLayer = LayerMask.NameToLayer("UI");
+            camera.cullingMask = ~(1 << uiLayer);
+
             var cameraData = cameraObject.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cameraData.antialiasingQuality = AntialiasingQuality.High;
 
+            // Overlay camera for the windows: same eye, only the UI layer, depth cleared first.
+            var uiCameraObject = Create("UI Camera", cameraObject.transform);
+            var uiCamera = uiCameraObject.AddComponent<Camera>();
+            uiCamera.fieldOfView = camera.fieldOfView;
+            uiCamera.nearClipPlane = camera.nearClipPlane;
+            uiCamera.farClipPlane = 20f;
+            uiCamera.cullingMask = 1 << uiLayer;
+            var uiCameraData = uiCameraObject.AddComponent<UniversalAdditionalCameraData>();
+            uiCameraData.renderType = CameraRenderType.Overlay;
+            // Overlay cameras clear depth by default (m_ClearDepth), so the world never occludes a window.
+            uiCameraData.renderPostProcessing = false;
+            uiCameraData.renderShadows = false;
+            cameraData.cameraStack.Add(uiCamera);
+
+            // The dim is drawn by the world camera (under the windows); the fade by the UI camera, over everything.
+            dimVeil = Veil("Dim Veil", cameraObject.transform, 0, veilMaterial, new Color(0f, 0f, 0f, 1f), 0);
+            fadeVeil = Veil("Fade Veil", cameraObject.transform, uiLayer, veilMaterial, new Color(0.02f, 0.03f, 0.05f, 1f), 1000);
+
             AssetUtility.SetField(rig, "cameraPivot", pivot.transform);
+            uiCameraOut = uiCamera;
             return rig;
         }
 
-        private static Canvas BuildCanvas(Transform parent)
+        private static CameraVeil Veil(string name, Transform camera, int layer, Material material, Color color, int sortingOrder)
         {
-            var go = Create("UI", parent);
-            go.layer = LayerMask.NameToLayer("UI");
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 10;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            go.AddComponent<GraphicRaycaster>();
-            return canvas;
+            var veil = Create<CameraVeil>(name, camera);
+            veil.gameObject.layer = layer;
+            veil.Configure(material, color, sortingOrder);
+            return veil;
         }
 
-        private static T View<T>(string name, Transform canvas, UiTheme theme) where T : UiView
+        private static Material VeilMaterial()
         {
-            var rect = UiFactory.Rect(name, canvas);
-            UiFactory.Stretch(rect);
+            var material = AssetUtility.LoadOrCreateMaterial($"{BuildPaths.Materials}/Veil.mat", MaterialUtility.Find("Acrofobia/Veil"));
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Overlay;
+            return material;
+        }
+
+        /// <summary>
+        /// A floating window: its own world-space canvas. The UI camera shares the eye of the world camera,
+        /// so it serves both as the window's head reference and as the camera that turns the mouse into a ray.
+        /// </summary>
+        private static T Window<T>(string name, Transform parent, UiTheme theme, Camera eventCamera) where T : UiView
+        {
+            var rect = UiFactory.Rect(name, parent);
+            var canvas = rect.gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = eventCamera;
+            // A controller ray in the headset will add XR's TrackedDeviceGraphicRaycaster next to this one.
+            rect.gameObject.AddComponent<GraphicRaycaster>();
+
+            var window = rect.gameObject.AddComponent<FloatingWindow>();
+            AssetUtility.SetField(window, "head", eventCamera.transform);
+
             var view = rect.gameObject.AddComponent<T>();
             AssetUtility.SetField(view, "theme", theme);
             return view;

@@ -6,6 +6,7 @@ using Acrofobia.Environment;
 using Acrofobia.Stimuli;
 using Acrofobia.Suds;
 using Acrofobia.UI;
+using Acrofobia.UI.Spatial;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -122,6 +123,27 @@ namespace Acrofobia.Tests
             Assert.That(answer.scene, Is.EqualTo(SceneNames.Acrophobia));
             Assert.That(answer.trigger, Is.EqualTo("console"));
             Assert.That(answer.id, Is.Not.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator Windows_FloatInWorldSpaceInFrontOfTheUser()
+        {
+            var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include).Where(c => c.isRootCanvas).ToArray();
+            Assert.That(canvases, Is.Not.Empty);
+            Assert.That(canvases.All(c => c.renderMode == RenderMode.WorldSpace), Is.True, "screen overlays do not exist in a headset");
+
+            var suds = Object.FindAnyObjectByType<SudsManager>();
+            suds.Request(SudsTrigger.Local);
+            yield return WaitUntil(() => suds.IsAsking);
+            yield return null;
+
+            Transform window = Object.FindAnyObjectByType<SudsPanel>().transform;
+            Transform head = Camera.main.transform;
+            Vector3 toWindow = window.position - head.position;
+            Assert.That(toWindow.magnitude, Is.EqualTo(WindowLayout.Distance).Within(0.01f));
+            float yawError = Vector3.Angle(Vector3.ProjectOnPlane(head.forward, Vector3.up), Vector3.ProjectOnPlane(toWindow, Vector3.up));
+            Assert.That(yawError, Is.LessThan(5f), "the question opens where the user is looking");
+            Assert.That(Vector3.Dot(window.forward, toWindow.normalized), Is.GreaterThan(0.99f), "and faces the user");
         }
 
         private IEnumerator WaitForIdle()
