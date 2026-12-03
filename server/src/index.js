@@ -16,7 +16,11 @@ const db = openDatabase(config.databaseFile);
 const repository = new SessionRepository(db);
 const patientRepository = new PatientRepository(db);
 const sessions = new SessionService(repository, patientRepository);
-const patients = new PatientService({ patients: patientRepository, sessions: repository });
+const patients = new PatientService({
+  patients: patientRepository,
+  sessions: repository,
+  onRename: () => sessions.refreshActive(),
+});
 
 const app = express();
 app.disable('x-powered-by');

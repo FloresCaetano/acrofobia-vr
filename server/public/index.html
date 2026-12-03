@@ -60,7 +60,20 @@
         <div>
           <button id="back-to-patients" class="btn link" type="button">← Pacientes</button>
           <p class="kicker">Historial del paciente</p>
-          <h2 id="patient-title"><span id="patient-alias"></span></h2>
+          <div id="alias-display" class="alias-row">
+            <h2 id="patient-title"><span id="patient-alias"></span></h2>
+            <button id="alias-edit" class="btn small" type="button">Cambiar alias</button>
+          </div>
+          <form id="alias-form" class="alias-form" hidden novalidate>
+            <label for="alias-input">Nuevo alias</label>
+            <div class="inline">
+              <input id="alias-input" maxlength="40" autocomplete="off" required aria-describedby="alias-hint alias-error">
+              <button class="btn primary" type="submit">Guardar</button>
+              <button id="alias-cancel" class="btn" type="button">Cancelar</button>
+            </div>
+            <p class="hint" id="alias-hint">Usa solo un alias. El cambio se aplica también a sus sesiones anteriores y a los CSV.</p>
+            <p id="alias-error" class="form-error" role="alert" hidden></p>
+          </form>
           <p class="muted">Registrado el <span id="patient-created"></span></p>
         </div>
         <button id="patient-start" class="btn primary xl-teal" type="button">Iniciar sesión</button>

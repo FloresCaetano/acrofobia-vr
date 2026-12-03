@@ -171,6 +171,12 @@ textarea:focus-visible, input[type="search"]:focus-visible { outline: 3px solid 
 
 .patient-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .patient-header h2 { margin: 0.1rem 0 0.2rem; overflow-wrap: anywhere; }
+.alias-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.alias-row[hidden], .alias-form[hidden] { display: none; }
+.btn.small { min-height: 40px; padding: 0.3rem 0.8rem; font-size: 0.95rem; }
+.alias-form { max-width: 620px; margin: 0.2rem 0 0.4rem; }
+.alias-form label { margin-top: 0.2rem; }
+.alias-form .inline input { flex: 1; min-width: 0; }
 .patient-header p { margin: 0; }
 .btn.link { min-height: 44px; padding: 0.3rem 0.6rem; background: transparent; border-color: transparent; color: var(--teal); }
 .btn.link:hover { border-color: var(--border); }

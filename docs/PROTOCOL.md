@@ -98,7 +98,7 @@ La consola limita el envío de los deslizadores a uno cada 120 ms por estímulo.
 | `GET /api/patients` | Pacientes registrados con `sessionCount`, `lastSessionAt` y `maxLevel`, del más reciente al más antiguo. |
 | `POST /api/patients` | Registra un paciente. Cuerpo: `{ alias, notes }`. El alias es obligatorio (40 caracteres como máximo) y único sin distinguir mayúsculas; las notas son opcionales (500 caracteres). Responde `201` con el paciente, `400` si el alias está vacío o `409` si ya existe. |
 | `GET /api/patients/:id` | `{ patient, sessions }`: todas las sesiones del paciente, de la más antigua a la más reciente, cada una con su `summary`. |
-| `PATCH /api/patients/:id` | Actualiza las notas. Cuerpo: `{ notes }`. |
+| `PATCH /api/patients/:id` | Cambia el alias, las notas o ambos. Cuerpo: `{ alias?, notes? }`; lo que no se envía queda igual. El nuevo alias reemplaza también la copia guardada en sus sesiones y en los eventos, así que aparece en los CSV. Responde `400`, `404` o `409` como el registro. |
 | `GET /api/sessions` | Lista de sesiones con `patientId`, `sudsCount`, `sudsAverage` y `maxLevel`. |
 | `GET /api/sessions/:id` | `{ session, summary, suds, events }` |
 | `GET /api/sessions/:id/export.csv` | CSV (separador `;`, UTF-8 con BOM, para Excel en español) con SUDS y eventos en una sola línea de tiempo. |

@@ -3,11 +3,19 @@ import { randomUUID } from 'node:crypto';
 /** Data access for the patient registry. Patients are identified by an alias only, never by their real name. */
 export class PatientRepository {
   constructor(db) {
+    this.db = db;
     this.statements = {
       insert: db.prepare('INSERT INTO patients (id, alias, notes, created_at) VALUES (?, ?, ?, ?)'),
       findById: db.prepare('SELECT * FROM patients WHERE id = ?'),
       findByAlias: db.prepare('SELECT * FROM patients WHERE alias = ?'),
       updateNotes: db.prepare('UPDATE patients SET notes = ? WHERE id = ?'),
+      updateAlias: db.prepare('UPDATE patients SET alias = ? WHERE id = ?'),
+      updateSessionAliases: db.prepare('UPDATE sessions SET patient_alias = ? WHERE patient_id = ?'),
+      // The session.start event keeps a copy of the alias too, and it ends up in the CSV.
+      updateEventAliases: db.prepare(`
+        UPDATE events SET payload = json_set(payload, '$.patientAlias', ?)
+        WHERE type = 'session.start' AND json_extract(payload, '$.patientAlias') IS NOT NULL
+          AND session_id IN (SELECT id FROM sessions WHERE patient_id = ?)`),
       list: db.prepare(`
         SELECT p.*,
                COUNT(s.id) AS session_count,
@@ -28,6 +36,20 @@ export class PatientRepository {
 
   findById(id) {
     return mapPatient(this.statements.findById.get(id));
+  }
+
+  /**
+   * Renames a patient everywhere the alias was copied (its sessions and their start events), in one
+   * transaction. That way a real name typed by mistake does not survive in old sessions or exports.
+   */
+  rename(id, alias) {
+    this.renameAll ??= this.db.transaction((patientId, newAlias) => {
+      this.statements.updateAlias.run(newAlias, patientId);
+      this.statements.updateSessionAliases.run(newAlias, patientId);
+      this.statements.updateEventAliases.run(newAlias, patientId);
+    });
+    this.renameAll(id, alias);
+    return this.findById(id);
   }
 
   findByAlias(alias) {

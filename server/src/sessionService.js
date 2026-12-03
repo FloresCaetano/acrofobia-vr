@@ -17,6 +17,11 @@ export class SessionService {
     return this.active?.id ?? null;
   }
 
+  /** Reloads the active session after its patient was renamed. */
+  refreshActive() {
+    if (this.active) this.active = this.repository.findSession(this.active.id);
+  }
+
   /**
    * Starts a session for a registered patient ({ patientId }). A bare { patientAlias } is still accepted:
    * it reuses the patient with that alias or registers it on the fly.

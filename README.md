@@ -156,7 +156,7 @@ Todas las escenas, materiales y configuraciones se generan por código. Usa el m
 ## Pruebas
 
 ```powershell
-cd server; npm test                                   # servidor: 7 pruebas de integración
+cd server; npm test                                   # servidor: 8 pruebas de integración
 ./tools/unity-batch.ps1 -Tests                        # Unity EditMode: 28 pruebas
 ./tools/unity-batch.ps1 -Tests -Platform PlayMode     # Unity PlayMode: 5 pruebas del flujo completo
 ```
@@ -175,6 +175,8 @@ Las capturas de `docs/screenshots` también se generan por código: `Acrofobia >
 Cada paciente se registra solo con un **alias**: nunca escribas el nombre real. Las notas del terapeuta tampoco deben tener datos que lo identifiquen (nombre, cédula, dirección o teléfono). Los pacientes y sus sesiones quedan en `server/data/acrofobia.db`, que Git ignora.
 
 Si ya tenías sesiones de una versión anterior, al iniciar el servidor cada alias se convierte en un paciente registrado con sus sesiones.
+
+Si escribiste un nombre real por error, cámbialo con **Cambiar alias** en el historial del paciente: el nuevo alias reemplaza al anterior en todas sus sesiones y en los CSV.
 
 ## Referencias
 

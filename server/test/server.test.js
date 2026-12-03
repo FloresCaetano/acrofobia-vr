@@ -24,7 +24,7 @@ before(async () => {
   const repository = new SessionRepository(db);
   const patientRepository = new PatientRepository(db);
   const sessions = new SessionService(repository, patientRepository);
-  const patients = new PatientService({ patients: patientRepository, sessions: repository });
+  const patients = new PatientService({ patients: patientRepository, sessions: repository, onRename: () => sessions.refreshActive() });
   const app = express();
   app.use('/api', createApiRouter({ repository, sessions, patients }));
   server = http.createServer(app);
@@ -231,4 +231,39 @@ test('una base de datos anterior al registro convierte cada alias en un paciente
   const again = openDatabase(file);
   assert.equal(new PatientRepository(again).list().length, 2);
   again.close();
+});
+
+test('cambiar el alias lo reemplaza en todas las sesiones y en el CSV', async () => {
+  const patient = await (await api('/patients', { method: 'POST', body: { alias: 'Nombre Real', notes: 'Nota previa.' } })).json();
+  await api('/patients', { method: 'POST', body: { alias: 'Paciente E' } });
+  const console_ = client('console');
+  await console_.next('hello');
+  await console_.send('session.start', { patientId: patient.id });
+  const started = await console_.next('session.start', (message) => message.payload.patientId === patient.id);
+
+  // Renaming while the session is still open: the live session picks up the new alias.
+  const renamed = await api(`/patients/${patient.id}`, { method: 'PATCH', body: { alias: '  Paciente   D ' } });
+  assert.equal(renamed.status, 200);
+  const body = await renamed.json();
+  assert.equal(body.alias, 'Paciente D');
+  assert.equal(body.notes, 'Nota previa.', 'the notes are kept when only the alias is sent');
+
+  await console_.send('session.end');
+  const ended = await console_.next('session.end', (message) => message.payload.session.id === started.payload.id);
+  assert.equal(ended.payload.session.patientAlias, 'Paciente D');
+
+  const history = await (await api(`/patients/${patient.id}`)).json();
+  assert.equal(history.patient.alias, 'Paciente D');
+  assert.ok(history.sessions.every((session) => session.patientAlias === 'Paciente D'));
+
+  const csvResponse = await fetch(`http://${baseUrl}/api/sessions/${started.payload.id}/export.csv`);
+  assert.match(csvResponse.headers.get('content-disposition'), /sesion_Paciente_D_/);
+  assert.doesNotMatch(await csvResponse.text(), /Nombre Real/);
+
+  assert.equal((await api(`/patients/${patient.id}`, { method: 'PATCH', body: { alias: 'paciente e' } })).status, 409);
+  assert.equal((await api(`/patients/${patient.id}`, { method: 'PATCH', body: { alias: '  ' } })).status, 400);
+  const sameAliasOtherCase = await api(`/patients/${patient.id}`, { method: 'PATCH', body: { alias: 'PACIENTE D' } });
+  assert.equal((await sameAliasOtherCase.json()).alias, 'PACIENTE D');
+
+  await console_.close();
 });

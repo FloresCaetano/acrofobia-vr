@@ -229,6 +229,54 @@ function showFormError(message) {
 
 // ---------- Historial del paciente ----------
 
+function setAliasEditing(editing) {
+  $('#alias-display').hidden = editing;
+  $('#alias-form').hidden = !editing;
+  $('#alias-error').hidden = true;
+  if (editing) {
+    $('#alias-input').value = state.patient.alias;
+    $('#alias-input').select();
+    $('#alias-input').focus();
+  }
+}
+
+$('#alias-edit').addEventListener('click', () => setAliasEditing(true));
+
+$('#alias-cancel').addEventListener('click', () => {
+  setAliasEditing(false);
+  $('#alias-edit').focus();
+});
+
+$('#alias-form').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') $('#alias-cancel').click();
+});
+
+$('#alias-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const error = $('#alias-error');
+  const alias = $('#alias-input').value.trim();
+  if (!alias) {
+    error.textContent = 'El alias no puede quedar vacío.';
+    error.hidden = false;
+    return;
+  }
+  try {
+    const patient = await requestJson(`/api/patients/${encodeURIComponent(state.patient.id)}`, {
+      method: 'PATCH',
+      body: { alias },
+    });
+    state.patient = patient;
+    $('#patient-alias').textContent = patient.alias;
+    $('#patient-start').setAttribute('aria-label', `Iniciar una sesión con ${patient.alias}`);
+    setAliasEditing(false);
+    $('#alias-edit').focus();
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+    $('#alias-input').focus();
+  }
+});
+
 async function openPatient(id) {
   let history;
   try {
@@ -242,6 +290,7 @@ async function openPatient(id) {
   window.scrollTo({ top: 0 });
 
   const { patient, sessions } = history;
+  setAliasEditing(false);
   $('#patient-alias').textContent = patient.alias;
   $('#patient-created').textContent = formatDate(patient.createdAt);
   $('#patient-notes').value = patient.notes;

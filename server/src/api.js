@@ -25,7 +25,8 @@ export function createApiRouter({ repository, sessions, patients }) {
   });
 
   router.patch('/patients/:id', (req, res) => {
-    res.json(patients.updateNotes(req.params.id, req.body?.notes));
+    const { alias, notes } = req.body ?? {};
+    res.json(patients.update(req.params.id, { alias, notes }));
   });
 
   // ---------- Sesiones ----------
